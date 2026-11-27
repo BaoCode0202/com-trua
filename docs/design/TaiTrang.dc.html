@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cơm Trưa nhà mình – Màn chờ (desktop)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;family=Patrick+Hand&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes ctSteam{0%{transform:translateY(6px);opacity:0}30%{opacity:.95}100%{transform:translateY(-16px);opacity:0}}
+@keyframes ctDot{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-7px);opacity:1}}
+@keyframes ctSlide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@keyframes ctRow{0%{transform:translateX(-140px)}100%{transform:translateX(140px)}}
+@keyframes ctBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div role="status" aria-live="polite" aria-label="Đang dọn mâm" style="position: relative; width: 1280px; height: 800px; overflow: hidden; background: #F6EFE0; color: #23201C; font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif">
+
+<svg width="0" height="0" aria-hidden="true" style="position: absolute">
+<defs>
+<pattern id="spDo" width="140" height="140" patternUnits="userSpaceOnUse">
+<rect width="140" height="140" fill="#F6EFE0"></rect>
+<path d="M12 20l14 3M60 8l9 6M100 30l16-2M30 70l12 5M80 64l-10 8M118 84l12 4M18 112l15-3M66 120l10 6M104 126l-12 3" stroke="#E6D8BC" stroke-width="1.2" stroke-linecap="round"></path>
+</pattern>
+<pattern id="spCoi" width="32" height="48" patternUnits="userSpaceOnUse">
+<rect width="32" height="48" fill="#ECDBA9"></rect>
+<path d="M1 4h14M1 9h14M1 14h14M20 1v14M25 1v14M30 1v14M4 19v14M9 19v14M14 19v14M17 22h14M17 27h14M17 32h14" stroke="#D3B979" stroke-width="2" stroke-linecap="round"></path>
+<rect y="38" width="32" height="6" fill="#B8322A"></rect>
+</pattern>
+<pattern id="spLua" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<rect width="16" height="16" fill="#E3A93B"></rect>
+<rect width="8" height="16" fill="#2F6B5E"></rect>
+</pattern>
+</defs>
+</svg>
+<svg aria-hidden="true" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%"><rect width="100%" height="100%" fill="url(#spDo)"></rect></svg>
+
+<div style="position: absolute; top: 70px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 22px">
+<div style="position: relative; width: 300px; height: 230px; background: #FFFBF2; border: 3px solid #23201C; border-radius: 26px; padding: 10px; box-sizing: border-box; box-shadow: 8px 8px 0 #23201C; transform: rotate(-1.5deg)">
+<div style="position: relative; width: 100%; height: 100%; border: 2px solid {{accent}}; border-radius: 16px; overflow: hidden">
+<svg aria-hidden="true" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%"><rect width="100%" height="100%" fill="url(#spCoi)"></rect></svg>
+<svg viewBox="0 0 80 80" width="190" height="190" aria-hidden="true" fill="none" stroke="#23201C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 50%; top: 50%; margin: -88px 0 0 -95px">
+<path d="M32 22c-3-4 3-6 0-10" stroke-width="1.8" style="animation: ctSteam 2.2s ease-in-out infinite; transform-box: fill-box"></path>
+<path d="M40 20c-3-4 3-6 0-10" stroke-width="1.8" style="animation: ctSteam 2.2s ease-in-out 0.5s infinite; transform-box: fill-box"></path>
+<path d="M48 22c-3-4 3-6 0-10" stroke-width="1.8" style="animation: ctSteam 2.2s ease-in-out 1s infinite; transform-box: fill-box"></path>
+<ellipse cx="40" cy="74" rx="24" ry="3" fill="rgba(35,32,28,0.22)" stroke="none"></ellipse>
+<path d="M15 44C17 33 28 27 40 27s23 6 25 17Z" fill="#FFFFFF"></path>
+<path d="M29 38c4-5 18-5 22 0-4 6-18 6-22 0Z" fill="#D49A3A" stroke-width="1.6"></path>
+<path d="M45 33.5c2-2 4-2 5 0" stroke="#4F8A3E" stroke-width="2"></path>
+<path d="M8 44h64c-2 16-14 26-32 26S10 60 8 44Z" fill="#FFFFFF"></path>
+<path d="M10.5 49h59" stroke="#2B5C8A" stroke-width="2.6"></path>
+<path d="M17 57q3.5-4 7 0t7 0t7 0t7 0t7 0t7 0" stroke="#2B5C8A" stroke-width="1.8"></path>
+<path d="M50 17l26 21M56 15l22 18" stroke="#9E2A22" stroke-width="2.6"></path>
+</svg>
+</div>
+</div>
+
+<div style="display: flex; align-items: baseline; gap: 10px; margin-top: 8px">
+<span style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 46px; line-height: 1">Cơm Trưa</span>
+<span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 38px; line-height: 1; color: {{accent}}">nhà mình</span>
+</div>
+
+<div style="display: flex; align-items: flex-end; gap: 4px; font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 30px; line-height: 1; color: #4A4136">
+<span>{{message}}</span>
+<span aria-hidden="true" style="display: inline-block; animation: ctDot 1.2s ease-in-out infinite">.</span>
+<span aria-hidden="true" style="display: inline-block; animation: ctDot 1.2s ease-in-out 0.15s infinite">.</span>
+<span aria-hidden="true" style="display: inline-block; animation: ctDot 1.2s ease-in-out 0.3s infinite">.</span>
+</div>
+
+<div aria-hidden="true" style="width: 300px; height: 14px; border: 2.5px solid #23201C; border-radius: 999px; background: #FFFBF2; overflow: hidden; box-shadow: 3px 3px 0 #23201C">
+<svg style="display: block; width: 40%; height: 100%; animation: ctSlide 1.6s ease-in-out infinite"><rect width="100%" height="100%" fill="url(#spLua)"></rect></svg>
+</div>
+
+<span style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; background: #FFFBF2; border: 2px solid #23201C; border-radius: 999px; box-shadow: 2px 2px 0 #23201C; font-size: 14.5px; font-weight: 600">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="#E3A93B" stroke="#23201C" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9Z"></path></svg>
+{{tip}}
+</span>
+</div>
+
+<svg viewBox="0 0 1280 170" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 170px">
+<path d="M0 170V96C40 30 70 26 96 88C120 18 160 14 184 82C210 44 236 40 258 92C290 24 330 18 356 86C380 52 404 48 424 94C452 28 492 22 516 88C540 46 566 42 588 92C620 22 660 16 686 84C712 42 738 38 760 92C792 26 832 20 856 88C880 50 906 46 926 94C956 24 996 18 1020 86C1046 44 1072 40 1094 92C1126 26 1166 20 1190 88C1214 54 1240 50 1280 92V170Z" fill="#B9D1C2" stroke="#23201C" stroke-width="1.6"></path>
+<path d="M0 170V124C50 80 80 76 110 116C150 72 190 68 220 116C260 86 300 82 330 120C380 74 420 70 450 116C490 84 530 80 560 118C610 72 650 68 680 116C720 86 760 82 790 120C840 76 880 72 910 116C950 86 990 82 1020 118C1070 74 1110 70 1140 116C1180 90 1230 86 1280 118V170Z" fill="#6E9E8A" stroke="#23201C" stroke-width="1.8"></path>
+<rect x="0" y="138" width="1280" height="32" fill="#8FBCC2"></rect>
+<path d="M0 138H1280" stroke="#23201C" stroke-width="1.8"></path>
+</svg>
+<div aria-hidden="true" style="position: absolute; left: 50%; bottom: 14px; margin-left: -60px; width: 120px; animation: ctRow 7s ease-in-out infinite alternate">
+<svg viewBox="0 0 120 52" width="120" height="52" style="display: block; animation: ctBob 2.4s ease-in-out infinite">
+<path d="M4 38C30 50 90 50 116 38L108 46C90 54 30 54 12 46Z" fill="#6B4423" stroke="#23201C" stroke-width="2" stroke-linejoin="round"></path>
+<path d="M66 38L63 18H75L77 38Z" fill="#6E5136" stroke="#23201C" stroke-width="1.6" stroke-linejoin="round"></path>
+<circle cx="70" cy="13" r="4.5" fill="#E9C9A3" stroke="#23201C" stroke-width="1.4"></circle>
+<path d="M56 14L70 1L84 14Z" fill="#EFDCA6" stroke="#23201C" stroke-width="1.8" stroke-linejoin="round"></path>
+<path d="M75 22L96 52" stroke="#23201C" stroke-width="2.2" stroke-linecap="round"></path>
+<path d="M30 40c-4-3 0-8 6-8s10 5 6 8" fill="#FFFFFF" stroke="#23201C" stroke-width="1.6"></path>
+<path d="M32 30c-2-3 2-4 0-7M38 30c-2-3 2-4 0-7" fill="none" stroke="#23201C" stroke-width="1.4" stroke-linecap="round"></path>
+</svg>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#B8322A","options":["#B8322A","#2F6B5E","#8E2A1F","#2B5C8A"]},"variant":{"editor":"enum","options":["Vào trang","Sau khi đăng nhập"],"default":"Vào trang"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#B8322A';
+    const afterLogin = (this.props.variant ?? 'Vào trang') === 'Sau khi đăng nhập';
+    return {
+      accent: accent,
+      message: afterLogin ? 'Đang xác nhận đăng nhập' : 'Đang dọn mâm',
+      tip: afterLogin ? 'Xong là mâm của bạn được mang ra ngay' : 'Mẹo nhỏ: chốt mâm lúc 10:00, đặt sớm kẻo hết món ngon!'
+    };
+  }
+}
+</script>
+</body>
+</html>

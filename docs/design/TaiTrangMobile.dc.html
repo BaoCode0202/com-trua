@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cơm Trưa nhà mình – Màn chờ (mobile)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;family=Patrick+Hand&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes ctSteam{0%{transform:translateY(6px);opacity:0}30%{opacity:.95}100%{transform:translateY(-16px);opacity:0}}
+@keyframes ctDot{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-6px);opacity:1}}
+@keyframes ctSlide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@keyframes ctRow{0%{transform:translateX(-70px)}100%{transform:translateX(70px)}}
+@keyframes ctBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2px) rotate(1.5deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div role="status" aria-live="polite" aria-label="Đang dọn mâm" style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #F6EFE0; color: #23201C; font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif">
+
+<svg width="0" height="0" aria-hidden="true" style="position: absolute">
+<defs>
+<pattern id="smDo" width="140" height="140" patternUnits="userSpaceOnUse">
+<rect width="140" height="140" fill="#F6EFE0"></rect>
+<path d="M12 20l14 3M60 8l9 6M100 30l16-2M30 70l12 5M80 64l-10 8M118 84l12 4M18 112l15-3M66 120l10 6M104 126l-12 3" stroke="#E6D8BC" stroke-width="1.2" stroke-linecap="round"></path>
+</pattern>
+<pattern id="smCoi" width="28" height="42" patternUnits="userSpaceOnUse">
+<rect width="28" height="42" fill="#ECDBA9"></rect>
+<path d="M1 3h12M1 8h12M1 13h12M17 1v12M21 1v12M25 1v12M3 17v12M8 17v12M12 17v12M15 19h12M15 23h12M15 27h12" stroke="#D3B979" stroke-width="1.8" stroke-linecap="round"></path>
+<rect y="33" width="28" height="6" fill="#B8322A"></rect>
+</pattern>
+<pattern id="smLua" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<rect width="14" height="14" fill="#E3A93B"></rect>
+<rect width="7" height="14" fill="#2F6B5E"></rect>
+</pattern>
+</defs>
+</svg>
+<svg aria-hidden="true" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%"><rect width="100%" height="100%" fill="url(#smDo)"></rect></svg>
+
+<div style="position: absolute; top: 150px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 18px">
+<div style="width: 236px; height: 184px; background: #FFFBF2; border: 3px solid #23201C; border-radius: 22px; padding: 8px; box-sizing: border-box; box-shadow: 6px 6px 0 #23201C; transform: rotate(-1.5deg)">
+<div style="position: relative; width: 100%; height: 100%; border: 2px solid {{accent}}; border-radius: 14px; overflow: hidden">
+<svg aria-hidden="true" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%"><rect width="100%" height="100%" fill="url(#smCoi)"></rect></svg>
+<svg viewBox="0 0 80 80" width="150" height="150" aria-hidden="true" fill="none" stroke="#23201C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 50%; top: 50%; margin: -70px 0 0 -75px">
+<path d="M32 22c-3-4 3-6 0-10" stroke-width="1.8" style="animation: ctSteam 2.2s ease-in-out infinite; transform-box: fill-box"></path>
+<path d="M40 20c-3-4 3-6 0-10" stroke-width="1.8" style="animation: ctSteam 2.2s ease-in-out 0.5s infinite; transform-box: fill-box"></path>
+<path d="M48 22c-3-4 3-6 0-10" stroke-width="1.8" style="animation: ctSteam 2.2s ease-in-out 1s infinite; transform-box: fill-box"></path>
+<path d="M15 44C17 33 28 27 40 27s23 6 25 17Z" fill="#FFFFFF"></path>
+<path d="M29 38c4-5 18-5 22 0-4 6-18 6-22 0Z" fill="#D49A3A" stroke-width="1.6"></path>
+<path d="M8 44h64c-2 16-14 26-32 26S10 60 8 44Z" fill="#FFFFFF"></path>
+<path d="M10.5 49h59" stroke="#2B5C8A" stroke-width="2.6"></path>
+<path d="M17 57q3.5-4 7 0t7 0t7 0t7 0t7 0t7 0" stroke="#2B5C8A" stroke-width="1.8"></path>
+<path d="M50 17l26 21M56 15l22 18" stroke="#9E2A22" stroke-width="2.6"></path>
+</svg>
+</div>
+</div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin-top: 6px">
+<span style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 36px; line-height: 1">Cơm Trưa</span>
+<span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 30px; line-height: 1; color: {{accent}}">nhà mình</span>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 3px; font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 26px; line-height: 1; color: #4A4136">
+<span>{{message}}</span>
+<span aria-hidden="true" style="display: inline-block; animation: ctDot 1.2s ease-in-out infinite">.</span>
+<span aria-hidden="true" style="display: inline-block; animation: ctDot 1.2s ease-in-out 0.15s infinite">.</span>
+<span aria-hidden="true" style="display: inline-block; animation: ctDot 1.2s ease-in-out 0.3s infinite">.</span>
+</div>
+<div aria-hidden="true" style="width: 230px; height: 12px; border: 2.5px solid #23201C; border-radius: 999px; background: #FFFBF2; overflow: hidden; box-shadow: 2px 2px 0 #23201C">
+<svg style="display: block; width: 40%; height: 100%; animation: ctSlide 1.6s ease-in-out infinite"><rect width="100%" height="100%" fill="url(#smLua)"></rect></svg>
+</div>
+<span style="max-width: 300px; text-align: center; padding: 8px 14px; background: #FFFBF2; border: 2px solid #23201C; border-radius: 16px; box-shadow: 2px 2px 0 #23201C; font-size: 13.5px; font-weight: 600; line-height: 1.4">{{tip}}</span>
+</div>
+
+<svg viewBox="0 0 390 130" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 130px">
+<path d="M0 130V70C14 22 34 18 46 58C58 14 84 10 96 54C110 30 126 26 138 60C152 16 176 12 190 56C204 34 220 30 232 62C246 20 272 16 286 58C298 36 318 32 330 62C344 40 364 36 390 56V130Z" fill="#B9D1C2" stroke="#23201C" stroke-width="1.4"></path>
+<path d="M0 130V92C20 62 40 58 58 84C76 52 102 50 120 84C138 64 156 60 172 88C192 56 220 54 238 86C256 68 276 64 292 90C310 60 336 58 354 88C368 76 380 72 390 80V130Z" fill="#6E9E8A" stroke="#23201C" stroke-width="1.6"></path>
+<rect x="0" y="104" width="390" height="26" fill="#8FBCC2"></rect>
+<path d="M0 104H390" stroke="#23201C" stroke-width="1.6"></path>
+</svg>
+<div aria-hidden="true" style="position: absolute; left: 50%; bottom: 10px; margin-left: -45px; width: 90px; animation: ctRow 6s ease-in-out infinite alternate">
+<svg viewBox="0 0 120 52" width="90" height="39" style="display: block; animation: ctBob 2.4s ease-in-out infinite">
+<path d="M4 38C30 50 90 50 116 38L108 46C90 54 30 54 12 46Z" fill="#6B4423" stroke="#23201C" stroke-width="2" stroke-linejoin="round"></path>
+<path d="M66 38L63 18H75L77 38Z" fill="#6E5136" stroke="#23201C" stroke-width="1.6" stroke-linejoin="round"></path>
+<path d="M56 14L70 1L84 14Z" fill="#EFDCA6" stroke="#23201C" stroke-width="1.8" stroke-linejoin="round"></path>
+<path d="M75 22L96 52" stroke="#23201C" stroke-width="2.2" stroke-linecap="round"></path>
+<path d="M30 40c-4-3 0-8 6-8s10 5 6 8" fill="#FFFFFF" stroke="#23201C" stroke-width="1.6"></path>
+</svg>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#B8322A","options":["#B8322A","#2F6B5E","#8E2A1F","#2B5C8A"]},"variant":{"editor":"enum","options":["Vào trang","Sau khi đăng nhập"],"default":"Vào trang"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#B8322A';
+    const afterLogin = (this.props.variant ?? 'Vào trang') === 'Sau khi đăng nhập';
+    return {
+      accent: accent,
+      message: afterLogin ? 'Đang xác nhận đăng nhập' : 'Đang dọn mâm',
+      tip: afterLogin ? 'Xong là mâm của bạn được mang ra ngay' : 'Mẹo nhỏ: chốt mâm lúc 10:00, đặt sớm kẻo hết món ngon!'
+    };
+  }
+}
+</script>
+</body>
+</html>

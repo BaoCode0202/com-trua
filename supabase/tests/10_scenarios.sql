@@ -86,8 +86,10 @@ select 'admin sees bank_tx' as t, count(*) from bank_transactions;
 insert into dishes(name, default_price) values ('Canh chua', 15000);
 reset role;
 set role anon;
-do $$ begin perform count(*) from daily_menus; raise exception 'FAIL 8d';
-exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8d anon: %', sqlerrm; end $$;
+do $$ begin perform count(*) from orders; raise exception 'FAIL 8d';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8d anon không đọc được orders: %', sqlerrm; end $$;
+select case when (select count(*) from daily_menus where status = 'draft') = 0 then 'OK 8e anon chỉ thấy menu đã publish' else 'FAIL 8e' end;
+select case when has_column_privilege('anon', 'settings', 'bank_account_no', 'select') then 'FAIL 8f' else 'OK 8f anon không đọc được số tài khoản' end;
 reset role;
 
 -- 9. Tới giờ chốt

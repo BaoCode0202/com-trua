@@ -11,6 +11,11 @@ Các file `.dc.html` là mockup đã được Baro duyệt. Đây là **tham chi
 | `ThanhCong.dc.html` | Thanh toán thành công — desktop | 1280 |
 | `ThanhCongMobile.dc.html` | Thanh toán thành công — mobile | 390 × 844 |
 | `ThongBao.dc.html` | Toast & hộp thoại | 1280 × 2000 |
+| `DangNhap.dc.html` | Modal đăng nhập (khi bấm đặt cơm lúc chưa đăng nhập) — desktop | 1280 × 860 |
+| `DangNhapMobile.dc.html` | Sheet đăng nhập — mobile | 390 × 844 |
+| `TaiTrang.dc.html` | Màn chờ toàn trang (vào app / sau khi đăng nhập) — desktop | 1280 × 800 |
+| `TaiTrangMobile.dc.html` | Màn chờ toàn trang — mobile | 390 × 844 |
+| `TrangThaiTai.dc.html` | Skeleton, tạo mã QR, nút đang xử lý, thanh chuyển trang | 1280 × 1620 |
 
 ## Cách đọc định dạng
 
@@ -19,8 +24,9 @@ Các file `.dc.html` là mockup đã được Baro duyệt. Đây là **tham chi
 - `{{ten}}` là giá trị lấy từ hàm `renderVals()` trong thẻ `<script type="text/x-dc">` cuối file; `{{accent}}` = màu chính (mặc định `#B8322A`).
 - `<sc-for list="{{dishes}}" as="d">` = vòng lặp; dữ liệu mẫu nằm trong `renderVals()`.
 - `<sc-if value="{{dieuKien}}">` = hiển thị có điều kiện (VD trạng thái mở/đã chốt, hết suất, đang chờ/chuyển thiếu/hết hạn).
+- `<helmet><style>` chứa `@keyframes` cho animation (khói bốc, thuyền nhấp nhô, shimmer, spinner); đều tắt khi `prefers-reduced-motion`.
 - `data-props` trên thẻ script khai báo các biến thể để xem trên canvas (màu chính, `closed`, `status`). Trong app, đó là **trạng thái thật** lấy từ dữ liệu.
 - Mã QR trong mockup là hình minh họa; app thật dùng ảnh VietQR Quick Link (PLAN mục 11.1).
 - Tên món, giá, "Lan Nguyễn", ngày 30/11, giờ giao 11:45, mã `CMA7K2Q9` đều là **dữ liệu mẫu**. `[NGÂN HÀNG]`, `[SỐ TÀI KHOẢN]`, `[TÊN CHỦ TÀI KHOẢN]` là placeholder lấy từ `settings`.
 
-Màn chưa có mockup (Đăng nhập, Đơn của tôi, Admin): dựng theo cùng hệ token và component, admin ưu tiên rõ ràng, gọn hơn trang người dùng.
+Màn chưa có mockup (Đơn của tôi, Admin): dựng theo cùng hệ token và component, admin ưu tiên rõ ràng, gọn hơn trang người dùng.

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cơm Trưa nhà mình – Đăng nhập (mobile)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;family=Patrick+Hand&amp;display=swap">
+<style>
+body{margin:0}
+@keyframes ctSpin{to{transform:rotate(360deg)}}
+@keyframes ctBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-2px) rotate(1.5deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #F6EFE0; color: #23201C; font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.45">
+
+<svg width="0" height="0" aria-hidden="true" style="position: absolute">
+<defs>
+<pattern id="lmCoi" width="24" height="36" patternUnits="userSpaceOnUse">
+<rect width="24" height="36" fill="#ECDBA9"></rect>
+<path d="M1 3h10M1 7h10M1 11h10M15 1v10M19 1v10M23 1v10M3 15v10M7 15v10M11 15v10M13 17h10M13 21h10M13 25h10" stroke="#D3B979" stroke-width="1.6" stroke-linecap="round"></path>
+<rect y="29" width="24" height="5" fill="#B8322A"></rect>
+</pattern>
+<pattern id="lmSong" width="32" height="14" patternUnits="userSpaceOnUse">
+<rect width="32" height="14" fill="#FFFBF2"></rect>
+<path d="M0 14C4 5 12 5 16 14C20 5 28 5 32 14Z" fill="#2F6B5E"></path>
+</pattern>
+</defs>
+</svg>
+
+<div aria-hidden="true">
+<div style="height: 66px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: #FFFBF2; border-bottom: 3px solid #23201C">
+<span style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 23px">Cơm Trưa</span><span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 20px; color: {{accent}}">nhà mình</span></span>
+<span style="height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 999px; border: 2px solid #23201C; background: #FFFBF2; font-weight: 700; font-size: 14px">Đăng nhập</span>
+</div>
+<div style="padding: 16px">
+<span style="display: inline-block; font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 26px; color: {{accent}}; transform: rotate(-3deg)">Cả nhà ơi,</span>
+<div style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 38px; line-height: 1.02">Trưa nay ăn gì đấy?</div>
+<div style="margin-top: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="height: 96px; background: #FFFBF2; border: 2px solid #23201C; border-radius: 18px; box-shadow: 3px 3px 0 #23201C; display: flex; align-items: center; padding: 8px"><svg style="width: 78px; height: 78px; border-radius: 12px; border: 2px solid #23201C"><rect width="100%" height="100%" fill="url(#lmCoi)"></rect></svg></div>
+<div style="height: 96px; background: #FFFBF2; border: 2px solid #23201C; border-radius: 18px; box-shadow: 3px 3px 0 #23201C; display: flex; align-items: center; padding: 8px"><svg style="width: 78px; height: 78px; border-radius: 12px; border: 2px solid #23201C"><rect width="100%" height="100%" fill="url(#lmCoi)"></rect></svg></div>
+</div>
+</div>
+</div>
+
+<div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(35,32,28,0.62)"></div>
+
+<div role="dialog" aria-modal="true" aria-labelledby="lm-title" aria-describedby="lm-desc" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFBF2; border-top: 3px solid #23201C; border-radius: 26px 26px 0 0; overflow: hidden">
+<div style="position: relative; line-height: 0; background: #F3E6CC; border-bottom: 2.5px solid #23201C">
+<span aria-hidden="true" style="position: absolute; top: 8px; left: 50%; margin-left: -24px; width: 48px; height: 5px; border-radius: 999px; background: #23201C; opacity: 0.35"></span>
+<svg viewBox="0 0 390 110" width="390" height="110" aria-hidden="true" style="display: block">
+<circle cx="320" cy="36" r="18" fill="#E9B44C" stroke="#23201C" stroke-width="1.8"></circle>
+<path d="M0 82C14 34 34 30 46 68C58 22 84 18 96 64C110 40 126 36 138 70C152 26 176 22 190 66C204 44 220 40 232 72C246 30 272 26 286 68C298 46 318 42 330 72C344 50 364 46 390 66V98H0Z" fill="#B9D1C2" stroke="#23201C" stroke-width="1.4" stroke-linejoin="round"></path>
+<path d="M0 96C20 62 40 58 58 86C76 52 102 50 120 86C138 66 156 62 172 90C192 58 220 56 238 88C256 70 276 66 292 92C310 62 336 60 354 90C368 78 380 74 390 82V102H0Z" fill="#6E9E8A" stroke="#23201C" stroke-width="1.6" stroke-linejoin="round"></path>
+<rect x="0" y="96" width="390" height="14" fill="#8FBCC2"></rect>
+<g style="animation: ctBob 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center">
+<path d="M160 98C174 106 210 106 224 98L219 104C208 110 176 110 165 104Z" fill="#6B4423" stroke="#23201C" stroke-width="1.5" stroke-linejoin="round"></path>
+<path d="M195 98L193 86H202L203 98Z" fill="#6E5136" stroke="#23201C" stroke-width="1.2" stroke-linejoin="round"></path>
+<path d="M188 86L197 77L206 86Z" fill="#EFDCA6" stroke="#23201C" stroke-width="1.4" stroke-linejoin="round"></path>
+</g>
+</svg>
+<button type="button" aria-label="Đóng" style="position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #23201C; background: #FFFBF2; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#23201C" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+<svg aria-hidden="true" style="display: block; width: 100%; height: 14px"><rect width="100%" height="14" fill="url(#lmSong)"></rect></svg>
+
+<div style="padding: 12px 18px 24px; display: flex; flex-direction: column; gap: 12px">
+<div>
+<span style="display: inline-block; font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 22px; line-height: 1; color: {{accent}}; transform: rotate(-3deg)">Khoan đã nào,</span>
+<h2 id="lm-title" style="margin: 2px 0 0; font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 26px; line-height: 1.1">Đăng nhập để đặt cơm nhé</h2>
+</div>
+<p id="lm-desc" style="margin: 0; font-size: 14.5px; color: #4A4136">Dùng tài khoản Google công ty để mình biết mâm này của ai.</p>
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #FBE7B5; border: 2px solid #23201C; border-radius: 12px">
+<svg width="26" height="26" viewBox="0 0 32 32" fill="none" stroke="#23201C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="16" cy="20" rx="14" ry="6"></ellipse><path d="M2 20v2c0 3.3 6.3 6 14 6s14-2.7 14-6v-2"></path><path d="M9 18c0-4 3-7 7-7s7 3 7 7"></path></svg>
+<span style="display: flex; flex-direction: column; line-height: 1.25"><span style="font-weight: 800; font-size: 14.5px">Mâm của bạn: 3 suất · 124.000đ</span><span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 16px; color: #4A3A12">vẫn giữ nguyên sau khi đăng nhập</span></span>
+</div>
+<sc-if value="{{isError}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="padding: 10px 12px; background: #F6D9D3; border: 2px solid #23201C; border-radius: 12px; font-size: 13.5px; color: #4A2A24"><strong style="color: #23201C">lan.nguyen@gmail.com</strong> không phải mail công ty rồi. Thử lại bằng tài khoản <strong style="color: #23201C">@ticketbox.vn</strong> nhé.</div>
+</sc-if>
+<sc-if value="{{isIdle}}" hint-placeholder-val="{{true}}">
+<button type="button" style="height: 54px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 2.5px solid #23201C; border-radius: 16px; background: #FFFFFF; color: #23201C; font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 18px; cursor: pointer; box-shadow: 3px 3px 0 #23201C">
+<span aria-hidden="true" style="width: 26px; height: 26px; border-radius: 7px; border: 1.5px dashed #8A7E6C; display: flex; align-items: center; justify-content: center; font-size: 9px; font-family: 'Be Vietnam Pro', system-ui, sans-serif; font-weight: 700; color: #5E5446">logo</span>
+{{buttonLabel}}
+</button>
+</sc-if>
+<sc-if value="{{isLoading}}" hint-placeholder-val="{{false}}">
+<button type="button" disabled="disabled" aria-busy="true" style="height: 54px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 2.5px solid #23201C; border-radius: 16px; background: #F1E6CF; color: #4A4136; font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 17px">
+<span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 50%; border: 3px solid #CDBD9C; border-top-color: {{accent}}; animation: ctSpin 0.8s linear infinite"></span>
+Đang chuyển sang Google…
+</button>
+</sc-if>
+<div style="text-align: center; font-size: 12.5px; color: #5E5446">Chỉ nhận tài khoản @ticketbox.vn · chỉ lấy tên và email</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#B8322A","options":["#B8322A","#2F6B5E","#8E2A1F","#2B5C8A"]},"state":{"editor":"enum","options":["Mặc định","Đang chuyển","Sai tài khoản"],"default":"Mặc định"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#B8322A';
+    const state = this.props.state ?? 'Mặc định';
+    const isLoading = state === 'Đang chuyển';
+    const isError = state === 'Sai tài khoản';
+    return {
+      accent: accent,
+      isLoading: isLoading,
+      isError: isError,
+      isIdle: !isLoading,
+      buttonLabel: isError ? 'Thử lại với Google' : 'Tiếp tục với Google'
+    };
+  }
+}
+</script>
+</body>
+</html>

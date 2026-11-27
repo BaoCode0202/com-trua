@@ -163,6 +163,7 @@ Ngân hàng ──► SePay ──► webhook
 
 **Nguyên tắc**
 
+- **Xem mâm cơm không cần đăng nhập** (anon đọc được menu đã publish, món, và vài cột công khai của `settings` — migration 004). Chỉ khi bấm "Đặt cơm thôi!" mới bắt đăng nhập (mục 9).
 - Trình duyệt **chỉ đọc** từ Supabase (có RLS). **Mọi thao tác ghi** của người dùng (đặt, hủy) đi qua Worker, Worker gọi RPC bằng service role. Ngoại lệ duy nhất: người dùng tự sửa 3 cột thông tin nhận hoàn trong `profiles` (đã giới hạn bằng column grant).
 - Admin sửa món, menu, cài đặt **trực tiếp** qua supabase-js (RLS kiểm tra `is_admin()`). Các thao tác admin có hiệu ứng phụ (Publish, chốt sớm, "Cơm đã tới", hủy đơn, gán giao dịch) đi qua Worker.
 - **Giá luôn tính ở DB.** FE chỉ gửi `{menuItemId, qty}`.
@@ -234,7 +235,7 @@ com-trua/
 
 ## 8. Database
 
-**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) và `003_service_fee.sql` (phí dịch vụ mỗi đơn). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
+**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) `003_service_fee.sql` (phí dịch vụ mỗi đơn) và `004_public_menu.sql` (khách chưa đăng nhập xem được mâm; khi đọc `settings` bằng anon phải select đúng các cột công khai). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
 
 ### 8.1 Bảng
 
@@ -278,11 +279,13 @@ com-trua/
 ## 9. Đăng nhập & phân quyền
 
 1. Supabase Auth bật **Google provider**. Tạo OAuth client ở Google Cloud (chỉ scope `openid email profile`).
-2. FE gọi `signInWithOAuth({ provider: 'google', options: { queryParams: { hd: 'ticketbox.vn', prompt: 'select_account' }, redirectTo: APP_URL } })`. `hd` chỉ là gợi ý giao diện.
-3. **Chặn thật** nằm ở trigger `handle_new_user` (từ chối email ngoài domain). FE bắt lỗi đăng nhập → thông báo "Chỉ dùng được tài khoản @ticketbox.vn nhé".
-4. Worker middleware `auth`: đọc `Authorization: Bearer <access_token>`, gọi `supabase.auth.getUser(token)`, gắn `userId`, `email` vào context. **Không bao giờ** lấy `user_id` từ body.
-5. Middleware `admin`: đọc `profiles.role` của user, khác `admin` → 403.
-6. FE: route guard cho trang người dùng (cần login) và `/admin/*` (cần role admin, đọc từ `profiles`).
+2. **Không có trang đăng nhập riêng.** Ai cũng vào xem mâm được; khi cần đăng nhập (bấm "Đặt cơm thôi!", bấm nút "Đăng nhập" ở header, hoặc mở thẳng route cần đăng nhập) thì mở **modal đăng nhập** (desktop) / **sheet** (mobile) — mục 15.1.
+3. Bấm "Tiếp tục với Google" → lưu ý định vào `sessionStorage` (`{ returnTo, resumeCheckout: true|false }`) rồi gọi `signInWithOAuth({ provider: 'google', options: { queryParams: { hd: 'ticketbox.vn', prompt: 'select_account' }, redirectTo: APP_URL + '/auth/callback' } })`. `hd` chỉ là gợi ý giao diện. Giỏ hàng nằm trong Zustand persist nên **không mất** khi bị chuyển sang Google rồi quay lại.
+4. `/auth/callback`: hiện màn chờ biến thể "Đang xác nhận đăng nhập…" (design `TaiTrang`), đợi session, rồi về `returnTo`. Nếu `resumeCheckout` thì **tự gửi đặt đơn luôn** với giỏ hiện tại (vẫn qua idempotency key), không bắt bấm lại.
+5. **Chặn thật** nằm ở trigger `handle_new_user` (từ chối email ngoài domain). FE bắt lỗi (Supabase trả lỗi về URL callback) → mở lại modal ở trạng thái "Sai tài khoản".
+6. Worker middleware `auth`: đọc `Authorization: Bearer <access_token>`, gọi `supabase.auth.getUser(token)`, gắn `userId`, `email` vào context. **Không bao giờ** lấy `user_id` từ body.
+7. Middleware `admin`: đọc `profiles.role` của user, khác `admin` → 403.
+8. FE: `/` công khai. `/orders/*`, `/my-orders` cần đăng nhập → chưa đăng nhập thì về `/` và mở modal (kèm `returnTo`). `/admin/*` cần role admin (đọc từ `profiles`), không đủ quyền thì về `/`.
 
 > **Rủi ro:** admin Google Workspace của công ty có thể chặn app OAuth bên ngoài. Phase 2 phải test login thật bằng 2 tài khoản trước khi làm tiếp.
 
@@ -543,7 +546,8 @@ Routes:
 
 | Path | Màn | Design |
 |---|---|---|
-| `/login` | Đăng nhập | (theo phong cách chung, chưa có mockup) |
+| (modal) | Đăng nhập | `DangNhap`, `DangNhapMobile` |
+| `/auth/callback` | Xác nhận đăng nhập | `TaiTrang` (biến thể "Sau khi đăng nhập") |
 | `/` | Mâm hôm nay | `NinhBinh`, `NinhBinhMobile` |
 | `/orders/:id/pay` | Thanh toán | `ThanhToan`, `ThanhToanMobile` |
 | `/orders/:id/success` | Thành công | `ThanhCong`, `ThanhCongMobile` |
@@ -554,12 +558,18 @@ Toast và hộp thoại dùng chung: `ThongBao`.
 
 ### 15.1 Đăng nhập
 
-Logo "Cơm Trưa nhà mình", tranh Tràng An nhỏ, nút "Đăng nhập bằng Google (@ticketbox.vn)". Lỗi domain → thông báo thân thiện.
+Modal (desktop, Dialog) / sheet trượt từ dưới (mobile, Sheet) phủ lên trang đang xem. Nội dung: tranh Tràng An nhỏ có thuyền nan nhấp nhô, "Khoan đã nào," (viết tay), tiêu đề "Đăng nhập để đặt cơm nhé", một câu giải thích, **chip vàng "Mâm của bạn: N suất · X đ — vẫn giữ nguyên sau khi đăng nhập"** (ẩn nếu giỏ trống, VD mở từ nút header), nút duy nhất **"Tiếp tục với Google"**, dòng nhỏ "Chỉ nhận tài khoản @ticketbox.vn · chỉ lấy tên và email".
 
-**Chấp nhận khi:** tài khoản `@ticketbox.vn` vào được; gmail bị từ chối kèm thông báo; đã đăng nhập mà vào `/login` thì chuyển về `/`.
+- Trạng thái: **Mặc định** · **Đang chuyển** (nút disabled + spinner "Đang chuyển sang Google…") · **Sai tài khoản** (khung đỏ nhạt báo email vừa dùng không phải mail công ty, nút đổi thành "Thử lại với Google").
+- Nút Google phải dùng **asset chính thức theo hướng dẫn thương hiệu "Sign in with Google"** (mockup chỉ để ô "logo" giữ chỗ); giữ khung viền mực + bóng đổ của design system bao quanh.
+- Đóng bằng nút ×, phím Esc, bấm ra ngoài; focus vào nút Google khi mở, trả focus khi đóng.
+- Header khi chưa đăng nhập: nút "Đăng nhập" (viền mực) thay cho avatar; lời chào "Cả nhà ơi," thay cho "<tên> ơi,".
+
+**Chấp nhận khi:** chưa đăng nhập vẫn xem mâm, thêm món vào giỏ được; bấm "Đặt cơm thôi!" mở modal; đăng nhập xong quay lại và **tự đặt đơn** với đúng giỏ cũ; gmail bị từ chối và modal hiện trạng thái "Sai tài khoản".
 
 ### 15.2 Mâm hôm nay
 
+- **Ai cũng xem được** (không cần đăng nhập). Bấm "Đặt cơm thôi!" khi chưa đăng nhập → mở modal 15.1.
 - **Nguồn dữ liệu:** menu `published` có `closes_at` sớm nhất mà còn lớn hơn `now()`; không có thì lấy menu `closed` gần nhất của hôm nay để hiện trạng thái đã chốt.
 - **Trạng thái trang:** đang mở (đếm ngược dấu triện "Chốt mâm sau 01:24") · đã chốt ("Đã chốt mâm · hẹn mai nhé!") · chưa có menu ("Hôm nay chưa có mâm, chờ chút nhé") · quán nghỉ (`settings.is_open = false`).
 - **Thẻ món:** ô chiếu cói + bát men lam, tên, giá, chip `tag` (VD "Đặc sản Ninh Bình"), chip "Còn N suất · nhanh tay nhé!" khi `quota - taken ≤ 3`, dấu "HẾT MẤT RỒI" khi hết suất hoặc `is_available = false`. Nút "Chọn" → stepper (− số +).
@@ -622,6 +632,21 @@ Công tắc tổng "Quán mở/nghỉ", giờ chốt, hạn thanh toán, giới 
 Vị trí: góc trên phải (desktop), trên giữa (mobile); tối đa 3 cái. Đang ở trang thanh toán mà tiền về thì **chuyển trang**, không cần toast.
 
 Hộp thoại: Hủy đơn chưa trả (AlertDialog) · Hủy đơn đã trả + form hoàn tiền (Dialog) · Còn đơn chờ thanh toán · Món vừa hết lúc đặt · Mâm của bạn trên mobile (Sheet). Nút nguy hiểm màu son, nằm bên phải.
+
+### 15.10 Màn chờ & trạng thái đang tải
+
+Design: `TaiTrang`, `TaiTrangMobile`, `TrangThaiTai`.
+
+| Khi nào | Hiển thị |
+|---|---|
+| Lần đầu mở app (chờ khôi phục session + tải menu) | **Màn chờ toàn trang**: bát men lam bốc khói trên chiếu cói, "Cơm Trưa nhà mình", "Đang dọn mâm…" (chấm nhảy), thanh tiến trình sọc lúa, chip mẹo, dải núi có thuyền nan chèo qua lại. Hiện **tối thiểu ~400ms** để không chớp; quá 8s thì hiện thêm nút "Tải lại". Nên đặt sẵn bản HTML/CSS tĩnh của màn này trong `index.html` để hiện ngay trước khi JS tải xong |
+| `/auth/callback` | Cùng màn chờ, chữ "Đang xác nhận đăng nhập…" |
+| Đổi trang | Thanh sọc lúa mảnh chạy trên cùng |
+| Tải lại dữ liệu trong trang (menu, đơn, admin) | **Skeleton** đúng bố cục thật: khối nhấp nháy màu giấy, ô ảnh món giữ hoa văn chiếu cói mờ |
+| Trang thanh toán đang tạo đơn / chờ ảnh QR | Khung QR nhấp nháy + bát bốc khói, "Đang tạo mã QR…" |
+| Nút đang gửi | Nút disabled + spinner + chữ đổi: "Đang dọn mâm…" (đặt cơm), "Đang thêm", "Đang hủy…", "Đang lưu…" |
+
+Mọi animation tắt khi `prefers-reduced-motion: reduce`. Vùng đang tải có `role="status"` / `aria-busy="true"`.
 
 ---
 
@@ -689,8 +714,8 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 2 — Database & đăng nhập
 
-- [x] Apply `001_init.sql`, `002_dish_tag.sql`, `003_service_fee.sql`; viết `seed.sql`; chạy `supabase/tests/10_scenarios.sql` trên DB local — tất cả `OK`.
-- [ ] Bật Google provider; trang `/login`; route guard; middleware `auth`, `admin` ở Worker.
+- [x] Apply `001_init.sql`, `002_dish_tag.sql`, `003_service_fee.sql`, `004_public_menu.sql`; viết `seed.sql`; chạy `supabase/tests/10_scenarios.sql` trên DB local — tất cả `OK`.
+- [ ] Bật Google provider; **modal/sheet đăng nhập** + `/auth/callback` (mục 9, 15.1) — giao diện tạm, Phase 3 mới làm đẹp; route guard; middleware `auth`, `admin` ở Worker.
 - [x] Generate type: `supabase gen types typescript` → `src/shared/db.types.ts`.
 
 **Xong khi:** login bằng @ticketbox.vn được, gmail bị chặn; user thường vào `/admin` bị đẩy ra; Worker từ chối request không có token.
@@ -698,6 +723,7 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 ### Phase 3 — Design system
 
 - [ ] Tokens + font (`@fontsource`), `index.css` như mục 14.3, theme lại shadcn.
+- [ ] Màn chờ toàn trang, skeleton, thanh chuyển trang, nút đang xử lý (mục 15.10); modal đăng nhập đúng design.
 - [ ] Component brand (mục 14.4) và component cơ bản: `Button` (primary son / ink / outline / text), `Chip`, `Seal`, `Stepper`, `Card` viền mực, `Input`, Toast (Sonner) theo 5 loại, Dialog/AlertDialog/Sheet đã chỉnh theme.
 - [ ] Trang `/dev/kitchen-sink` (chỉ bật ở DEV) hiển thị toàn bộ để so với `docs/design/ThongBao.dc.html`.
 
@@ -713,7 +739,7 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 5 — Mâm hôm nay (người dùng)
 
-- [ ] Trang `/` đủ các trạng thái (mục 15.2), desktop + mobile, giỏ Zustand.
+- [ ] Trang `/` đủ các trạng thái (mục 15.2), desktop + mobile, giỏ Zustand; luồng chưa đăng nhập → modal → tự đặt đơn sau khi đăng nhập.
 - [ ] `POST /api/orders` + rate limit + idempotency + ánh xạ lỗi.
 - [ ] Dialog "còn đơn chờ", "món vừa hết".
 
