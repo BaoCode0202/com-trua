@@ -10,3 +10,4 @@ Web đặt cơm trưa nội bộ: chọn món, quét QR thanh toán, tự xác n
 Bắt đầu: làm Phase 0 trong `docs/PLAN.md` (mục 17), rồi mở Claude Code trong thư mục này và gõ
 "Đọc CLAUDE.md và docs/PLAN.md, bắt đầu Phase 1".
 # com-trua
+# com-trua
