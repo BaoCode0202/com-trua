@@ -3,7 +3,7 @@
 \set QUIET 1
 -- 1. Chặn domain
 do $$ begin
-  begin insert into auth.users (email) values ('a@gmail.com'); raise exception 'FAIL';
+  begin insert into auth.users (id, email) values (gen_random_uuid(), 'a@gmail.com'); raise exception 'FAIL';
   exception when others then if sqlerrm not like 'Chỉ chấp nhận%' then raise exception 'FAIL 1: %', sqlerrm; end if;
     raise notice 'OK 1 gmail bị chặn: %', sqlerrm; end;
 end $$;
