@@ -665,8 +665,8 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 1 — Scaffold & deploy
 
-- [ ] `npm create cloudflare@latest` (React + Vite + Worker), thêm Hono, Tailwind v4, shadcn (`init`), ESLint/Prettier, Vitest, path alias `@client`, `@worker`, `@shared`.
-- [ ] `wrangler.jsonc` theo mẫu dưới; route `/api/health`.
+- [x] `npm create cloudflare@latest` (React + Vite + Worker), thêm Hono, Tailwind v4, shadcn (`init`), ESLint/Prettier, Vitest, path alias `@client`, `@worker`, `@shared`.
+- [x] `wrangler.jsonc` theo mẫu dưới; route `/api/health`.
 - [ ] Nối GitHub với Workers Builds, khai báo build vars; deploy được lên `*.workers.dev`.
 
 ```jsonc

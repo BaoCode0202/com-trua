@@ -1,0 +1,10 @@
+# File do công cụ sinh ra
+dist
+.wrangler
+worker-configuration.d.ts
+package-lock.json
+
+# Tài liệu, mockup, migration có sẵn: không format lại
+docs
+supabase
+*.md
