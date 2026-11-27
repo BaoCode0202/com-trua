@@ -29,20 +29,51 @@ describe('handleError', () => {
     expect(logged).toHaveBeenCalledWith(failure);
   });
 
-  test('keeps the status of an HTTPException instead of masking it as 500', async () => {
+  test.each([
+    [400, 'BAD_REQUEST'],
+    [401, 'UNAUTHORIZED'],
+    [403, 'FORBIDDEN'],
+    [404, 'NOT_FOUND'],
+    [422, 'BAD_REQUEST'],
+  ] as const)(
+    'keeps the status of an HTTPException %i and wraps it as %s without logging',
+    async (status, code) => {
+      // Arrange
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const rejectingApp = new Hono()
+        .get('/private', () => {
+          throw new HTTPException(status, { message: 'internal reason' });
+        })
+        .onError(handleError);
+
+      // Act
+      const res = await rejectingApp.request('/private');
+      const text = await res.text();
+
+      // Assert
+      expect(res.status).toBe(status);
+      expect(JSON.parse(text)).toEqual({ error: { code } });
+      expect(text).not.toContain('internal reason');
+      expect(logged).not.toHaveBeenCalled();
+    },
+  );
+
+  test('logs an HTTPException with a 5xx status as a server error', async () => {
     // Arrange
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const rejectingApp = new Hono()
-      .get('/private', () => {
-        throw new HTTPException(401);
+    const failure = new HTTPException(503);
+    const failingApp = new Hono()
+      .get('/down', () => {
+        throw failure;
       })
       .onError(handleError);
 
     // Act
-    const res = await rejectingApp.request('/private');
+    const res = await failingApp.request('/down');
 
     // Assert
-    expect(res.status).toBe(401);
-    expect(logged).not.toHaveBeenCalled();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: { code: 'INTERNAL_ERROR' } });
+    expect(logged).toHaveBeenCalledWith(failure);
   });
 });

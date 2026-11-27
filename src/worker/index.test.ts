@@ -12,14 +12,14 @@ describe('GET /api/health', () => {
   });
 });
 
-describe('unknown /api route', () => {
-  test('returns the NOT_FOUND error envelope with status 404', async () => {
+describe('any other /api route', () => {
+  test('rejects a request without a token with the UNAUTHORIZED envelope', async () => {
     // Act
     const res = await app.request('/api/does-not-exist');
 
     // Assert
-    expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: { code: 'NOT_FOUND' } });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: { code: 'UNAUTHORIZED' } });
   });
 });
 

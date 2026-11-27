@@ -1,12 +1,6 @@
-import { Hono } from 'hono';
-import { handleError, handleNotFound } from './lib/errors';
-import { healthRoute } from './routes/health';
+import { createApp } from './app';
 
-export const app = new Hono<{ Bindings: Env }>().basePath('/api');
-
-app.route('/health', healthRoute);
-app.notFound(handleNotFound);
-app.onError(handleError);
+export const app = createApp();
 
 export default {
   fetch: app.fetch,

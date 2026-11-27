@@ -1,8 +1,16 @@
-// Trang trống của Phase 1. Giao diện "Mâm cơm Ninh Bình" bắt đầu từ Phase 3.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { RouterProvider } from 'react-router';
+import { SessionProvider } from '@client/components/SessionProvider';
+import { router } from '@client/routes/router';
+
+const queryClient = new QueryClient();
+
 export default function App() {
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <h1 className="text-2xl font-bold">Cơm Trưa nhà mình</h1>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <RouterProvider router={router} />
+      </SessionProvider>
+    </QueryClientProvider>
   );
 }
