@@ -1,0 +1,6 @@
+# Secret cho Worker khi chạy local. Copy thành .dev.vars (đã có trong .gitignore) rồi điền giá trị thật.
+SUPABASE_SECRET_KEY=sb_secret_xxx
+SEPAY_WEBHOOK_SECRET=xxx
+SEPAY_API_TOKEN=xxx
+DISCORD_WEBHOOK_PUBLIC=https://discord.com/api/webhooks/xxx
+DISCORD_WEBHOOK_ADMIN=https://discord.com/api/webhooks/yyy

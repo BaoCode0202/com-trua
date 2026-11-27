@@ -1,0 +1,827 @@
+# Cơm Trưa nhà mình — Kế hoạch xây dựng (v1)
+
+> Tài liệu khởi động cho Claude Code. Đọc hết một lượt trước khi code, sau đó làm **lần lượt từng Phase** ở mục 17.
+> Mọi quyết định nghiệp vụ dưới đây **đã chốt** với chủ dự án (Baro). Gặp chỗ chưa rõ: ghi vào mục 20 "Câu hỏi mở" và hỏi lại, **không tự bịa**.
+
+## Mục lục
+
+1. [Bối cảnh & mục tiêu](#1-bối-cảnh--mục-tiêu)
+2. [Quyết định đã chốt](#2-quyết-định-đã-chốt)
+3. [User stories](#3-user-stories)
+4. [Tech stack](#4-tech-stack)
+5. [Kiến trúc](#5-kiến-trúc)
+6. [Cấu trúc repo](#6-cấu-trúc-repo)
+7. [Biến môi trường & secrets](#7-biến-môi-trường--secrets)
+8. [Database](#8-database)
+9. [Đăng nhập & phân quyền](#9-đăng-nhập--phân-quyền)
+10. [API của Worker](#10-api-của-worker)
+11. [Thanh toán (VietQR + SePay)](#11-thanh-toán-vietqr--sepay)
+12. [Cron](#12-cron)
+13. [Thông báo Discord](#13-thông-báo-discord)
+14. [Design system "Mâm cơm Ninh Bình"](#14-design-system-mâm-cơm-ninh-bình)
+15. [Đặc tả màn hình](#15-đặc-tả-màn-hình)
+16. [Bảo mật](#16-bảo-mật)
+17. [Lộ trình theo Phase](#17-lộ-trình-theo-phase)
+18. [Kiểm thử](#18-kiểm-thử)
+19. [Vận hành & chi phí](#19-vận-hành--chi-phí)
+20. [Câu hỏi mở](#20-câu-hỏi-mở)
+
+---
+
+## 1. Bối cảnh & mục tiêu
+
+**Vấn đề.** Đồng nghiệp ở Ticketbox (khoảng 10+ người/ngày) đặt cơm trưa từ một quán bên ngoài. Hiện gom đơn, thu tiền, đối soát bằng tay. Baro làm trung gian: nhận menu từ quán, gom đơn, thu tiền, chốt đơn gửi quán.
+
+**Mục tiêu v1**
+
+- Mọi người chọn món và **thanh toán QR trong dưới 1 phút**, tiền về thì hệ thống **tự xác nhận** (không cần Baro kiểm tra tay).
+- Baro lên menu mỗi ngày trong **dưới 3 phút** (copy menu hôm trước, sửa giá, bấm Publish).
+- Lúc 10:00 hệ thống **tự chốt** và đưa sẵn bảng tổng hợp để gửi quán.
+- Chi phí hạ tầng **0đ** (chỉ trả phí SePay khi vượt gói free, và domain nếu mua).
+
+**Ngoài phạm vi v1 (Non-goals)**
+
+| Không làm | Lý do |
+|---|---|
+| Ví / nạp tiền trước | Đã chọn trả QR từng đơn (phương án A) |
+| Nhiều quán, nhiều chi nhánh (multi-tenant) | Chỉ một quán, quy mô nhỏ |
+| Tag từng người trên Discord, nhắn riêng | Chỉ thông báo chung cho cả kênh |
+| Ảnh món thật | Dùng ô hoa văn chiếu cói + minh họa bát men lam |
+| Tuỳ chọn món (size, topping, món thêm) | Menu chỉ có món + giá cố định |
+| Phí ship | Không tính (quán giao một lần tới văn phòng) |
+
+---
+
+## 2. Quyết định đã chốt
+
+### 2.1 Tên & tài nguyên (một môi trường duy nhất)
+
+| Tài nguyên | Tên |
+|---|---|
+| GitHub repo (private) | `com-trua` |
+| Supabase project | `com-trua` (region Singapore) |
+| Cloudflare Worker | `com-trua` |
+| Subdomain `workers.dev` của tài khoản Cloudflare | `comnhaminh` |
+| Địa chỉ app | `https://com-trua.comnhaminh.workers.dev` |
+| Tên app (màn đăng nhập Google, bot Discord) | `Cơm Trưa nhà mình` |
+| Kênh Discord | `#com-trua` (chung), `#com-admin` (Baro), `#com-test` (chỉ dùng lúc phát triển) |
+
+Không đưa chữ "ticketbox" vào tên repo, domain hay tên app (dự án cá nhân, tránh hiểu nhầm là công cụ chính thức).
+
+### 2.2 Nghiệp vụ
+
+| Hạng mục | Quyết định |
+|---|---|
+| Người dùng | Đăng nhập Google, **chỉ tài khoản `@ticketbox.vn`** |
+| Mô hình | Baro làm trung gian; quán ngoài nấu và giao; quán **không** dùng hệ thống |
+| Menu | Theo ngày. Mỗi ngày khoảng 10 món, chỉ có tên + giá (giá riêng từng ngày), số suất là tuỳ chọn, bật/tắt từng món |
+| Mở / chốt | Mở **ngay khi admin Publish**; chốt **10:00** (giờ VN) |
+| Đặt món | Đặt nhiều suất, **đặt hộ được** (ô ghi chú). Tối đa **10 suất/đơn**, **5 đơn/người/ngày**, **1 đơn chờ thanh toán/người** |
+| Thanh toán | **QR từng đơn** (VietQR), tiền vào **tài khoản ngân hàng riêng**, **SePay** webhook xác nhận tự động |
+| Hạn thanh toán | 15 phút **hoặc** tới 10:00, cái nào tới trước |
+| Hủy | Người dùng hủy **trước 10:00**; nếu đã trả tiền thì nhập tài khoản nhận hoàn, **Baro chuyển khoản hoàn tay**. Admin hủy được bất kỳ lúc nào |
+| Giao nhận | Quán giao **một lần tới văn phòng** (không cần địa chỉ từng người) |
+| Phí | Không phí ship. **Phí dịch vụ cố định mỗi đơn** để bù phí SePay: admin cấu hình trong Cài đặt, mặc định **0đ** (chưa thu). Phí được chụp lại vào đơn lúc đặt. Hủy đơn thì hoàn **toàn bộ** số đã trả, kể cả phí |
+| Thông báo | Discord webhook: `#com-trua` (chung) và `#com-admin` (riêng Baro). Không tag người |
+| Hosting | Cloudflare Workers (free), địa chỉ `*.workers.dev`, GitHub private + Workers Builds |
+| Database | Supabase (free, region Singapore) |
+| Giao diện | Hướng **"Mâm cơm Ninh Bình"**: thân mật, vui vẻ, miền Bắc (mục 14) |
+| Chống DevTools | Có, chỉ ở production, phát hiện thì chuyển sang `https://thuvienphapluat.vn/`, có key bypass |
+
+---
+
+## 3. User stories
+
+**Người đặt cơm (đồng nghiệp)**
+
+- Là người đặt cơm, tôi muốn đăng nhập bằng email công ty để không phải tạo tài khoản mới.
+- Là người đặt cơm, tôi muốn thấy mâm cơm hôm nay, giá và số suất còn lại để chọn nhanh.
+- Là người đặt cơm, tôi muốn đặt thêm suất cho đồng nghiệp và ghi chú đặt hộ ai.
+- Là người đặt cơm, tôi muốn quét QR và được xác nhận tự động để khỏi phải nhắn ai.
+- Là người đặt cơm, tôi muốn hủy đơn trước 10:00 và nhận lại tiền nếu đổi ý.
+- Là người đặt cơm, tôi muốn được báo khi món hết, khi sắp chốt, khi cơm tới.
+
+**Admin (Baro)**
+
+- Là admin, tôi muốn copy menu hôm trước, sửa giá, bấm Publish là cả kênh Discord biết.
+- Là admin, tôi muốn có bảng tổng hợp số suất theo món lúc 10:00 để gửi quán.
+- Là admin, tôi muốn danh sách phát cơm theo người đặt.
+- Là admin, tôi muốn danh sách cần hoàn tiền kèm QR để quét chuyển cho nhanh.
+- Là admin, tôi muốn gán tay giao dịch chuyển sai nội dung vào đúng đơn.
+
+---
+
+## 4. Tech stack
+
+> Dùng **bản stable mới nhất** tại thời điểm setup và **pin version** trong `package.json`.
+
+**Frontend**
+
+| Công nghệ | Dùng cho |
+|---|---|
+| Vite + React + TypeScript (strict) | Khung chính |
+| Tailwind CSS v4 | Style, theme bằng CSS variables (`@theme`) |
+| shadcn/ui (chỉ lấy: `sheet`, `dialog`, `alert-dialog`, `sonner`, `tabs`, `switch`, `table`) | Component có tương tác. Phần hiển thị (thẻ món, nút, chip) **tự viết** theo design |
+| React Router | Routing |
+| TanStack Query | Gọi API, cache, polling |
+| Zustand (persist) | Giỏ hàng ("Mâm của bạn") |
+| React Hook Form + zod | Form |
+| `@supabase/supabase-js` | Auth Google, đọc dữ liệu (RLS), Realtime |
+| `disable-devtool` | Chống DevTools (production) |
+| `lucide-react` | Icon (đi kèm shadcn) |
+| `@fontsource/*` | Tự host font: Baloo 2, Be Vietnam Pro, Patrick Hand (subset vietnamese) |
+
+**Backend (Cloudflare Worker)**
+
+| Công nghệ | Dùng cho |
+|---|---|
+| Hono | Router, middleware |
+| zod + `@hono/zod-validator` | Validate request, schema dùng chung với FE (`src/shared`) |
+| `@supabase/supabase-js` (secret key) | Verify JWT người dùng, gọi RPC |
+| Web Crypto | Verify HMAC webhook SePay |
+| Workers Rate Limiting binding | Rate limit theo email |
+| Cron Trigger | Một lịch duy nhất `*/5 * * * *` |
+
+**Infra:** Cloudflare Workers + Workers Builds, Supabase, GitHub (repo private + Actions để backup), Google Cloud (chỉ OAuth client), Discord webhook, SePay, VietQR Quick Link.
+
+**Dev tools:** Node.js LTS, `wrangler`, `@cloudflare/vite-plugin`, Supabase CLI, Vitest, Playwright, ESLint + Prettier.
+
+---
+
+## 5. Kiến trúc
+
+```
+Trình duyệt ──► Cloudflare Worker (1 Worker)
+                 ├─ Static assets: React SPA        (không tốn quota)
+                 ├─ /api/*  : Hono                   ──► Supabase RPC (secret key)
+                 ├─ /api/webhooks/sepay (HMAC)       ──► RPC apply_bank_transaction
+                 └─ scheduled() mỗi 5 phút           ──► RPC cron + SePay API đối soát
+Trình duyệt ──► Supabase trực tiếp: đọc menu/đơn của mình (RLS), Realtime, cập nhật TK nhận hoàn
+Worker ──► Discord webhooks (#com-trua, #com-admin)
+Ngân hàng ──► SePay ──► webhook
+```
+
+**Nguyên tắc**
+
+- Trình duyệt **chỉ đọc** từ Supabase (có RLS). **Mọi thao tác ghi** của người dùng (đặt, hủy) đi qua Worker, Worker gọi RPC bằng service role. Ngoại lệ duy nhất: người dùng tự sửa 3 cột thông tin nhận hoàn trong `profiles` (đã giới hạn bằng column grant).
+- Admin sửa món, menu, cài đặt **trực tiếp** qua supabase-js (RLS kiểm tra `is_admin()`). Các thao tác admin có hiệu ứng phụ (Publish, chốt sớm, "Cơm đã tới", hủy đơn, gán giao dịch) đi qua Worker.
+- **Giá luôn tính ở DB.** FE chỉ gửi `{menuItemId, qty}`.
+- **Mọi mốc ngày giờ theo giờ Việt Nam** (`Asia/Ho_Chi_Minh`). Cron của Cloudflare chạy theo UTC.
+
+---
+
+## 6. Cấu trúc repo
+
+```
+com-trua/
+├─ CLAUDE.md
+├─ docs/
+│  ├─ PLAN.md                    ← file này
+│  └─ design/                    ← mockup tham chiếu (.dc.html), xem docs/design/README.md
+├─ supabase/
+│  ├─ migrations/                ← 001_init.sql, 002_dish_tag.sql, 003_service_fee.sql, ...
+│  ├─ seed.sql                   ← dữ liệu mẫu cho dev
+│  └─ tests/                     ← kịch bản kiểm thử DB
+├─ src/
+│  ├─ client/                    ← React SPA
+│  │  ├─ main.tsx, App.tsx, routes/
+│  │  ├─ pages/                  ← Login, Menu, Payment, Success, MyOrders, admin/*
+│  │  ├─ components/
+│  │  │  ├─ ui/                  ← shadcn (đã chỉnh theme)
+│  │  │  ├─ brand/               ← DoPaperBg, CoiPattern, SongNuoc, BatMenLam, TranhTrangAn, ThuyenCom, Seal...
+│  │  │  └─ ...                  ← DishCard, Stepper, TrayPanel, CountdownSeal, StatusCard...
+│  │  ├─ lib/                    ← supabase.ts, api.ts, vietqr.ts, time.ts, errors.ts, devtools-guard.ts
+│  │  ├─ stores/                 ← cart.ts (Zustand)
+│  │  └─ styles/                 ← index.css (Tailwind + tokens)
+│  ├─ worker/
+│  │  ├─ index.ts                ← export { fetch, scheduled }
+│  │  ├─ routes/                 ← orders.ts, admin.ts, webhooks.ts, health.ts
+│  │  ├─ middleware/             ← auth.ts, admin.ts, rateLimit.ts
+│  │  ├─ services/               ← supabase.ts, discord.ts, sepay.ts, cron.ts
+│  │  └─ lib/                    ← hmac.ts, time.ts, errors.ts
+│  └─ shared/                    ← zod schemas, types, error codes, constants
+├─ e2e/                          ← Playwright
+├─ .github/workflows/db-backup.yml
+├─ wrangler.jsonc
+├─ vite.config.ts
+└─ .dev.vars.example             ← mẫu secret cho local (KHÔNG commit .dev.vars)
+```
+
+---
+
+## 7. Biến môi trường & secrets
+
+| Tên | Loại | Đặt ở đâu | Dùng cho |
+|---|---|---|---|
+| `VITE_SUPABASE_URL` | build var | Workers Builds › Build variables; local `.env.local` | FE |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | build var | như trên | FE |
+| `VITE_DDT_MD5` | build var | như trên | md5 của key bypass devtools guard |
+| `SUPABASE_URL` | var | `wrangler.jsonc` › `vars` | Worker |
+| `APP_URL` | var | `wrangler.jsonc` › `vars` | Link trong tin Discord |
+| `SHOP_ACCOUNT_NO` | var | `wrangler.jsonc` › `vars` | Kiểm tra `accountNumber` trong webhook |
+| `SUPABASE_SECRET_KEY` | **secret** | `wrangler secret put` | Worker gọi RPC |
+| `SEPAY_WEBHOOK_SECRET` | **secret** | `wrangler secret put` | Verify HMAC |
+| `SEPAY_API_TOKEN` | **secret** | `wrangler secret put` | Cron đối soát |
+| `DISCORD_WEBHOOK_PUBLIC` | **secret** | `wrangler secret put` | `#com-trua` |
+| `DISCORD_WEBHOOK_ADMIN` | **secret** | `wrangler secret put` | `#com-admin` |
+| `SUPABASE_DB_URL` | GitHub secret | Repo › Settings › Secrets | Backup |
+| `BACKUP_PASSPHRASE` | GitHub secret | như trên | Mã hoá file backup |
+
+- Biến `VITE_*` được Vite nhúng vào bundle **lúc build**, nên phải khai báo ở mục Build của Workers Builds, không phải biến runtime.
+- Local: `.dev.vars` (secret của Worker) và `.env.local` (biến `VITE_*`), cả hai nằm trong `.gitignore`. Commit `.dev.vars.example` với giá trị giả.
+
+---
+
+## 8. Database
+
+**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) và `003_service_fee.sql` (phí dịch vụ mỗi đơn). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
+
+### 8.1 Bảng
+
+| Bảng | Vai trò |
+|---|---|
+| `profiles` | Tạo tự động khi login lần đầu (trigger chặn email ngoài `@ticketbox.vn`). Có `role` (user/admin) và 3 cột nhận hoàn tiền |
+| `settings` | Đúng 1 dòng: `is_open`, `cutoff_time` (10:00), `payment_window` (15'), `max_qty_per_order` (10), `max_orders_per_day` (5), nơi giao, giờ giao, tài khoản nhận tiền (`bank_code` = **mã BIN**), `service_fee` (phí dịch vụ mỗi đơn, mặc định 0) |
+| `dishes` | Thư viện món: tên, giá mặc định, `tag` (tuỳ chọn, VD "Đặc sản Ninh Bình"), `is_archived` |
+| `daily_menus` | Một menu/ngày: `draft → published → closed`, `closes_at` (tự tính = ngày + giờ chốt theo giờ VN), `delivered_at` |
+| `daily_menu_items` | Món trong ngày: `price` riêng, `quota` (null = không giới hạn), `taken`, `is_available`, `sort` |
+| `orders` | Mã CK `code` (`CM` + 6 ký tự), `status` (`pending_payment/paid/expired/cancelled`), `total` (= tiền món + phí), `service_fee` (phí chụp lúc đặt), `paid_amount`, `note`, `idempotency_key`, `payment_expires_at` |
+| `order_items` | Snapshot tên + giá lúc đặt |
+| `bank_transactions` | Mỗi giao dịch SePay (khoá chính `sepay_id`), `match_status`, `raw` payload |
+| `refunds` | Yêu cầu hoàn tiền, snapshot thông tin nhận, `status` pending/done |
+| view `menu_item_summary` | Tổng suất theo món (đơn đã trả), cho tab "Gửi quán" |
+
+### 8.2 RPC (chỉ `service_role` gọi được, trừ `is_admin`)
+
+| Function | Gọi từ | Việc |
+|---|---|---|
+| `create_order(p_user_id, p_menu_id, p_items, p_note, p_idem)` | `POST /api/orders` | Kiểm tra quán mở / menu mở / giới hạn, giữ suất (atomic), tính tiền món + cộng `service_fee`, sinh mã, đặt hạn trả |
+| `cancel_order(p_user_id, p_order_id)` | `POST /api/orders/:id/cancel` | Chỉ trước giờ chốt; đã trả mà chưa có TK nhận hoàn → `NEED_REFUND_ACCOUNT` |
+| `admin_cancel_order(p_order_id, p_note)` | `POST /api/admin/orders/:id/cancel` | Hủy bất kỳ lúc nào, sinh refund nếu đã trả |
+| `apply_bank_transaction(p jsonb)` | webhook + cron đối soát | Idempotent theo `id`, khớp mã đơn, xử lý thiếu/thừa/trùng/muộn |
+| `admin_assign_transaction(p_sepay_id, p_order_code)` | `POST /api/admin/transactions/:id/assign` | Gán giao dịch `no_order` vào đơn |
+| `expire_overdue_orders()` | cron | Đơn quá hạn → `expired`, trả suất, hoàn phần đã chuyển thiếu |
+| `close_due_menus()` | cron | Menu tới giờ chốt → `closed`, trả về các menu vừa đóng |
+
+**Mã lỗi RPC** (raise exception): `SHOP_CLOSED`, `MENU_NOT_OPEN`, `INVALID_QTY`, `TOO_MANY_ORDERS`, `HAS_PENDING_ORDER`, `SOLD_OUT:<menu_item_id>`, `NOT_CANCELLABLE`, `NEED_REFUND_ACCOUNT`, `TX_NOT_ASSIGNABLE`, `ORDER_NOT_FOUND`.
+
+### 8.3 Lưu ý khi làm việc với DB
+
+- Supabase **tự cấp quyền gọi** function mới cho `anon`/`authenticated`. Mỗi function mới phải `revoke execute ... from public, anon, authenticated` rồi `grant ... to service_role`.
+- Bật Realtime cho `orders` đã có trong migration (admin xem đơn mới, trang thanh toán chờ tiền về).
+- Đặt admin bằng tay một lần: `update profiles set role = 'admin' where email = '<email Baro>';`
+- Ô hoa văn chiếu cói và màu "topping" trên minh họa bát cơm **không lưu DB**: suy ra từ `dish_id` (`variant = ['red','green','blue'][id % 3]`, topping lấy từ bảng 10 màu theo `id % 10`, xem mục 14.4).
+- `seed.sql`: tạo ~12 món mẫu (đúng tên miền Bắc trong design), 1 menu `draft` cho ngày mai, settings có tài khoản giả.
+
+---
+
+## 9. Đăng nhập & phân quyền
+
+1. Supabase Auth bật **Google provider**. Tạo OAuth client ở Google Cloud (chỉ scope `openid email profile`).
+2. FE gọi `signInWithOAuth({ provider: 'google', options: { queryParams: { hd: 'ticketbox.vn', prompt: 'select_account' }, redirectTo: APP_URL } })`. `hd` chỉ là gợi ý giao diện.
+3. **Chặn thật** nằm ở trigger `handle_new_user` (từ chối email ngoài domain). FE bắt lỗi đăng nhập → thông báo "Chỉ dùng được tài khoản @ticketbox.vn nhé".
+4. Worker middleware `auth`: đọc `Authorization: Bearer <access_token>`, gọi `supabase.auth.getUser(token)`, gắn `userId`, `email` vào context. **Không bao giờ** lấy `user_id` từ body.
+5. Middleware `admin`: đọc `profiles.role` của user, khác `admin` → 403.
+6. FE: route guard cho trang người dùng (cần login) và `/admin/*` (cần role admin, đọc từ `profiles`).
+
+> **Rủi ro:** admin Google Workspace của công ty có thể chặn app OAuth bên ngoài. Phase 2 phải test login thật bằng 2 tài khoản trước khi làm tiếp.
+
+---
+
+## 10. API của Worker
+
+Quy ước: thành công `{ "data": ... }`; lỗi `{ "error": { "code": "...", "message"?: "..." } }` với HTTP status phù hợp. Tất cả route `/api/*` trừ `health` và `webhooks` cần đăng nhập.
+
+| Method & path | Quyền | Body (zod) | Kết quả |
+|---|---|---|---|
+| `GET /api/health` | công khai | — | `{ ok: true }` |
+| `POST /api/orders` | user | `{ menuId: number, items: [{ menuItemId: number, qty: int ≥1 }] (≥1), note?: string ≤200, idempotencyKey: uuid }` | đơn vừa tạo (hoặc đơn cũ nếu trùng key) |
+| `POST /api/orders/:id/cancel` | user (chủ đơn) | — | đơn sau khi hủy |
+| `POST /api/webhooks/sepay` | HMAC | payload SePay | `{ success: true }` |
+| `POST /api/admin/menus/:id/publish` | admin | — | menu; gửi Discord "mâm đã mở" |
+| `POST /api/admin/menus/:id/close` | admin | — | chốt sớm (`closes_at = now()`), cron sẽ xử lý như chốt thường |
+| `POST /api/admin/menus/:id/delivered` | admin | — | đặt `delivered_at`; gửi Discord "cơm tới rồi" |
+| `POST /api/admin/orders/:id/cancel` | admin | `{ note?: string }` | đơn sau khi hủy |
+| `POST /api/admin/transactions/:sepayId/assign` | admin | `{ orderCode: string }` | kết quả khớp |
+
+**Đọc dữ liệu (không qua Worker, dùng supabase-js + RLS):** menu đang mở, đơn của mình, trạng thái đơn (Realtime), profile; admin đọc tất cả.
+
+**Rate limit** (Workers Rate Limiting binding, key = email): `ORDER_LIMITER` 5 req/60s cho tạo và hủy đơn; `API_LIMITER` 60 req/60s cho phần còn lại; quá → 429 `RATE_LIMITED`. **Không** rate limit webhook.
+
+**Ánh xạ lỗi → giao diện** (đặt trong `src/shared/errors.ts`):
+
+| Code | Hiển thị |
+|---|---|
+| `SHOP_CLOSED` | Toast: "Hôm nay quán nghỉ rồi, hẹn bạn hôm khác nhé!" |
+| `MENU_NOT_OPEN` | Toast: "Mâm đã chốt rồi, hẹn mai nhé!" |
+| `INVALID_QTY` | Toast: "Mỗi đơn tối đa 10 suất thôi nhé." |
+| `TOO_MANY_ORDERS` | Toast: "Hôm nay bạn đặt đủ 5 đơn rồi." |
+| `HAS_PENDING_ORDER` | Dialog "Bạn còn một đơn chưa thanh toán" |
+| `SOLD_OUT:<id>` | Dialog "Ối! <món> vừa hết suất", tự bỏ món khỏi mâm, hiện tổng mới |
+| `NOT_CANCELLABLE` | Toast: "Đơn này không hủy được nữa rồi." |
+| `NEED_REFUND_ACCOUNT` | Mở dialog nhập tài khoản nhận hoàn |
+| `RATE_LIMITED` | Toast: "Từ từ thôi, thử lại sau ít giây nhé." |
+| lỗi mạng | Toast "Mất kết nối mạng" + nút "Thử lại" |
+
+**Tạo đơn — cách dùng idempotency:** FE sinh `idempotencyKey` (uuid) **mỗi lần mở bước đặt**, giữ nguyên khi bấm lại hoặc retry; đặt thành công thì xoá giỏ và tạo key mới. Nút "Đặt cơm thôi!" disable trong lúc gửi.
+
+---
+
+## 11. Thanh toán (VietQR + SePay)
+
+### 11.1 Ảnh QR
+
+Dùng **VietQR Quick Link** (miễn phí, không cần key):
+
+```ts
+// src/client/lib/vietqr.ts
+export function vietQrUrl(o: { bankBin: string; accountNo: string; accountName: string;
+  amount: number; content: string; template?: 'compact' | 'compact2' | 'qr_only' | 'print' }) {
+  const q = `amount=${o.amount}&addInfo=${encodeURIComponent(o.content)}&accountName=${encodeURIComponent(o.accountName)}`;
+  return `https://img.vietqr.io/image/${o.bankBin}-${o.accountNo}-${o.template ?? 'compact2'}.png?${q}`;
+}
+```
+
+- Số tiền trên QR = `total - paid_amount` (chuyển thiếu thì QR tự đổi sang số còn thiếu).
+- Nội dung = `orders.code`. Luôn hiện thêm thông tin chuyển khoản dạng chữ có nút "Chép", phòng ảnh QR không tải được.
+- Dùng lại hàm này cho **QR hoàn tiền** ở admin (TK người nhận, nội dung `HOAN <code>`).
+- **Kiểm tra luật riêng của ngân hàng** mở tài khoản: VD VietinBank cá nhân yêu cầu nội dung chứa `SEVQR`, OCB dùng tài khoản ảo (VA). Nếu gặp, sửa phần ghép nội dung **và** regex tách mã trong `apply_bank_transaction`.
+
+### 11.2 Webhook SePay
+
+Cấu hình trên my.sepay.vn: chỉ nhận **tiền vào**, xác thực **HMAC-SHA256**, khai báo cấu trúc mã thanh toán tiền tố `CM`, **không** bật bỏ qua giao dịch không có mã.
+
+SePay ký bằng chuỗi `{timestamp}.{raw_body}`, gửi header `X-SePay-Signature: sha256=<hex>` và `X-SePay-Timestamp` (giây). Từ chối timestamp lệch quá 300 giây. Trả HTTP 200 `{"success": true}` khi xử lý xong; lỗi DB thì trả 5xx để SePay gửi lại.
+
+```ts
+// src/worker/routes/webhooks.ts (rút gọn)
+app.post('/api/webhooks/sepay', async (c) => {
+  const raw = await c.req.text();                      // raw body, chưa parse
+  const ts = Number(c.req.header('x-sepay-timestamp') ?? 0);
+  const sig = c.req.header('x-sepay-signature') ?? '';
+  if (Math.abs(Date.now() / 1000 - ts) > 300) return c.json({ success: false }, 401);
+  if (!(await verifyHmac(c.env.SEPAY_WEBHOOK_SECRET, `${ts}.${raw}`, sig))) return c.json({ success: false }, 401);
+
+  const p = JSON.parse(raw);
+  if (p.transferType !== 'in' || p.accountNumber !== c.env.SHOP_ACCOUNT_NO) return c.json({ success: true });
+
+  const { data: result, error } = await adminDb(c.env).rpc('apply_bank_transaction', { p });
+  if (error) return c.json({ success: false }, 500);
+  if (result !== 'duplicate') c.executionCtx.waitUntil(notifyAdminPayment(c.env, p, result));
+  return c.json({ success: true });
+});
+
+// src/worker/lib/hmac.ts
+export async function verifyHmac(secret: string, message: string, signature: string) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(message)));
+  const expected = 'sha256=' + [...mac].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (expected.length !== signature.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  return diff === 0;
+}
+```
+
+Payload SePay có các trường: `id`, `gateway`, `transactionDate` (giờ VN, không kèm múi giờ), `accountNumber`, `subAccount`, `code`, `content`, `transferType`, `transferAmount`, `accumulated`, `referenceCode`, `description`.
+
+**Kết quả `apply_bank_transaction`:** `matched`, `underpaid`, `late_payment`, `duplicate_payment`, `no_order`, `duplicate`. Các ca cần hoàn tiền tự sinh dòng trong `refunds`.
+
+### 11.3 Trang thanh toán chờ tiền về
+
+- Subscribe Realtime `orders` (filter `id=eq.<orderId>`), **kèm polling dự phòng 5 giây**; dừng khi tab ẩn, khi đơn rời trạng thái `pending_payment`, hoặc khi hết hạn.
+- `paid` → chuyển sang `/orders/:id/success`. `paid_amount > 0` nhưng chưa đủ → trạng thái "Chuyển thiếu". Quá `payment_expires_at` → trạng thái "Hết hạn" (nút "Đặt lại mâm này" tạo đơn mới cùng món).
+
+### 11.4 Test
+
+- Dùng **SePay CLI** để chuyển tiếp webhook về local và giả lập giao dịch trên sandbox; hoặc nút "Test send" trong dashboard SePay.
+- E2E: Playwright tự ký payload bằng `SEPAY_WEBHOOK_SECRET` của môi trường test rồi POST vào webhook.
+- Tài liệu: https://developer.sepay.vn (Webhooks, xác thực, bảo mật), https://docs.sepay.vn/gioi-thieu-api.html (User API cho đối soát).
+
+---
+
+## 12. Cron
+
+Một lịch duy nhất `*/5 * * * *` (UTC). Handler `scheduled()` quy đổi sang giờ VN rồi làm lần lượt:
+
+1. `expire_overdue_orders()`.
+2. `close_due_menus()` → với mỗi menu vừa đóng: gửi `#com-trua` "Đã chốt mâm", gửi `#com-admin` bảng tổng hợp theo món (đọc `menu_item_summary`).
+3. Nếu giờ VN trong khoảng `09:45–09:49` và có menu đang mở → gửi `#com-trua` "Còn 15 phút là chốt mâm" (cron 5 phút chỉ rơi đúng một lần vào khoảng này).
+4. Nếu `phút % 15 == 0`: **đối soát** — gọi SePay User API lấy giao dịch tiền vào 2 giờ gần nhất, giao dịch nào chưa có trong `bank_transactions` thì đưa qua `apply_bank_transaction`.
+
+Cron chạm DB mỗi 5 phút nên project Supabase không bị pause vì thiếu activity. Giới hạn free: 10 ms CPU, 50 subrequest mỗi lần chạy — giữ số lần gọi API trong một lần cron thấp.
+
+---
+
+## 13. Thông báo Discord
+
+Gửi bằng `fetch(webhookUrl, { method: 'POST', body: JSON.stringify({ content, allowed_mentions: { parse: [] } }) })`. Luôn để `allowed_mentions.parse = []` để không lỡ tag `@everyone`. Lỗi Discord **không được** làm hỏng luồng chính (bọc try/catch, chạy trong `waitUntil`).
+
+| Sự kiện | Kênh | Nội dung (giọng thân mật miền Bắc) |
+|---|---|---|
+| Publish menu | `#com-trua` | `🍱 **Mâm cơm thứ Hai 30/11 đã mở!** Chốt lúc 10:00 nhé cả nhà.` + danh sách `• Tên món — 40.000đ` + `👉 Đặt tại: <APP_URL>` |
+| 09:45 | `#com-trua` | `⏰ Còn 15 phút là chốt mâm! Ai chưa đặt thì nhanh tay nha 👉 <APP_URL>` |
+| Chốt 10:00 | `#com-trua` | `🔒 Đã chốt mâm hôm nay: <X> suất. Cơm về lúc 11:45 nhé!` |
+| Chốt 10:00 | `#com-admin` | Bảng gửi quán: `Cơm rang dưa bò x3`, `Gà rang gừng x2`, ... + tổng suất |
+| Cơm đã tới | `#com-trua` | `🛶 Cơm về tới văn phòng rồi! Ra lấy kẻo nguội nha cả nhà.` |
+| Đơn đã trả | `#com-admin` | `✅ CMA7K2Q9 · Lan Nguyễn · 3 suất · 124.000đ` |
+| Giao dịch không khớp | `#com-admin` | `⚠️ Giao dịch không khớp đơn: 45.000đ · nội dung "tien com" · vào Admin › Giao dịch chưa khớp` |
+| Cần hoàn tiền | `#com-admin` | `↩️ Cần hoàn 124.000đ cho Lan Nguyễn (lý do: hủy đơn CMA7K2Q9)` |
+
+---
+
+## 14. Design system "Mâm cơm Ninh Bình"
+
+**Tham chiếu chính xác:** các file trong `docs/design/` (xem `docs/design/README.md` cách đọc). Lấy đúng màu, chữ, khoảng cách, SVG từ đó. Mockup dùng inline style; khi code thì chuyển sang Tailwind + component.
+
+### 14.1 Tinh thần
+
+Thân mật, vui vẻ, có cảm tình, chất miền Bắc / Ninh Bình: giấy dó, tranh Tràng An (núi đá vôi, ruộng lúa, cò trắng, thuyền nan, nón lá), chiếu cói Kim Sơn, bát men lam, đũa son, dấu triện đỏ, sóng nước. Nét viền mực đậm và bóng đổ khối như tranh in mộc bản.
+
+### 14.2 Token màu
+
+| Token | Hex | Dùng cho |
+|---|---|---|
+| `--paper` | `#F6EFE0` | Nền giấy dó |
+| `--paper-raised` | `#FFFBF2` | Thẻ, header, input nổi |
+| `--ink` | `#23201C` | Chữ chính, viền, bóng đổ |
+| `--ink-soft` | `#4A4136` | Đoạn văn phụ |
+| `--ink-muted` | `#5E5446` | Chú thích |
+| `--son` | `#B8322A` | **Màu chính** (đỏ son): CTA, giá, dấu triện |
+| `--son-dark` | `#8E2A1F` | Link, chữ đỏ trên nền sáng |
+| `--nui` | `#2F6B5E` | Xanh núi: thành công, header khối "Mâm của bạn", footer |
+| `--nui-mid` / `--nui-pale` / `--nui-bg` | `#6E9E8A` / `#B9D1C2` / `#E3EFE6` | Núi xa, nền trạng thái chờ |
+| `--lua` | `#E3A93B` | Vàng lúa: cảnh báo, gạch chân lượn sóng |
+| `--lua-bg` / `--lua-ink` | `#FBE7B5` / `#5C3F04` | Nền và chữ chip cảnh báo |
+| `--men-lam` | `#2B5C8A` | Xanh men lam: hoa văn bát, toast thông tin |
+| `--coi` / `--coi-line` | `#ECDBA9` / `#D3B979` | Chiếu cói |
+| `--danger-bg` | `#F6D9D3` | Nền trạng thái lỗi/hết hạn |
+| `--line-dash` | `#CDBD9C` | Đường kẻ chấm/gạch |
+
+Admin đổi màu chính trong mockup được 4 lựa chọn (`#B8322A`, `#2F6B5E`, `#8E2A1F`, `#2B5C8A`); **v1 cố định đỏ son**.
+
+### 14.3 Chữ, viền, bóng
+
+- **Font:** `Baloo 2` (tiêu đề, 700–800), `Be Vietnam Pro` (nội dung, 400–800), `Patrick Hand` (chữ viết tay: lời chào, số suất, ghi chú). Fallback lần lượt: `system-ui`, `system-ui`, `'Comic Sans MS', cursive`.
+- **Cỡ chữ tham khảo:** H1 desktop 56–74px / mobile 34–42px; H2 40–44px; tiêu đề thẻ món 23px (mobile 18px); nội dung 16px (mobile 15px).
+- **Viền:** 2–2.5px solid `--ink`; khung lớn 3px.
+- **Bo góc:** 10 (dấu triện) · 12–16 (nút, input) · 20–24 (thẻ) · 999 (chip, pill).
+- **Bóng đổ khối:** `2px 2px 0 var(--ink)` (nhỏ) · `4px 4px 0` (thẻ, nút) · `6–8px 6–8px 0` (khung lớn). Toast dùng bóng **màu theo loại**.
+- **Dấu triện:** nền `--son`, viền mực, `box-shadow: inset 0 0 0 5px var(--son), inset 0 0 0 7px rgba(255,251,242,.9)`, xoay −2° đến −10°.
+
+Gợi ý `src/client/styles/index.css`:
+
+```css
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #F6EFE0;  --color-paper-raised: #FFFBF2;
+  --color-ink: #23201C;    --color-ink-soft: #4A4136;  --color-ink-muted: #5E5446;
+  --color-son: #B8322A;    --color-son-dark: #8E2A1F;
+  --color-nui: #2F6B5E;    --color-nui-mid: #6E9E8A;   --color-nui-pale: #B9D1C2; --color-nui-bg: #E3EFE6;
+  --color-lua: #E3A93B;    --color-lua-bg: #FBE7B5;    --color-lua-ink: #5C3F04;
+  --color-men-lam: #2B5C8A;
+  --color-coi: #ECDBA9;    --color-coi-line: #D3B979;
+  --color-danger-bg: #F6D9D3; --color-line-dash: #CDBD9C;
+  --font-display: "Baloo 2", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-hand: "Patrick Hand", "Comic Sans MS", cursive;
+  --shadow-block-sm: 2px 2px 0 var(--color-ink);
+  --shadow-block: 4px 4px 0 var(--color-ink);
+  --shadow-block-lg: 6px 6px 0 var(--color-ink);
+}
+
+/* Ánh xạ biến của shadcn sang token */
+:root {
+  --background: var(--color-paper);       --foreground: var(--color-ink);
+  --card: var(--color-paper-raised);      --card-foreground: var(--color-ink);
+  --popover: var(--color-paper-raised);   --popover-foreground: var(--color-ink);
+  --primary: var(--color-son);            --primary-foreground: var(--color-paper-raised);
+  --secondary: var(--color-paper);        --secondary-foreground: var(--color-ink);
+  --muted: #EFE4D6;                       --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-lua-bg);          --accent-foreground: var(--color-ink);
+  --destructive: var(--color-son);
+  --border: var(--color-ink);             --input: var(--color-ink);  --ring: var(--color-nui);
+  --radius: 1rem;
+}
+```
+
+### 14.4 Thành phần trang trí (`components/brand/`)
+
+Lấy SVG từ file design tương ứng, đóng thành component React:
+
+| Component | Nguồn | Ghi chú |
+|---|---|---|
+| `DoPaperBg` | pattern `doPaper` (NinhBinh) | Nền giấy dó, đặt ở layout gốc |
+| `CoiPattern variant="red|green|blue"` | `coiRed/Green/Blue` | Nền ô ảnh món, chọn theo `dish.id % 3` |
+| `SongNuoc` | `songNuoc` | Dải sóng nước dưới hero và dưới header "Mâm của bạn" |
+| `BatMenLam topping` | SVG bát trong thẻ món | Topping theo `id % 10`: `#A8552E #8C5A2B #D49A3A #C9472F #C98A3A #A33E26 #E1B43C #D9A441 #6E7F3A #7A3F27` |
+| `TranhTrangAn` | khung tranh hero (NinhBinh) | Kèm dấu triện "TRÀNG AN" |
+| `ThuyenCom` | tranh ở ThanhCong | Thuyền nan chở bát cơm |
+| `NuiFooter` | footer (NinhBinh) | Dải núi + nền xanh núi |
+| `Seal` | các dấu triện | Props: `tone`, `rotate`, children |
+
+Tất cả SVG trang trí có `aria-hidden="true"`; SVG mang nghĩa có `role="img"` + `aria-label`.
+
+### 14.5 Giọng văn
+
+Thân mật, ngắn, miền Bắc: "Lan ơi, trưa nay ăn gì đấy?", "Mâm cơm hôm nay", "Mâm của bạn", "Chọn", "Đặt cơm thôi!", "HẾT MẤT RỒI", "hẹn mai nhé!", "Chúc cả nhà ngon miệng!". Dùng từ miền Bắc: bát, đậu phụ, nem rán, cơm rang. Tên người lấy từ `profiles.full_name` (tên gọi = từ cuối cùng).
+
+### 14.6 Quy tắc chung
+
+- Vùng bấm tối thiểu **44px**; tương phản chữ tối thiểu 4.5:1 (đã kiểm với bảng màu trên).
+- Dùng phần tử thật: `<button>`, `<a>`, `<input>` + `<label>`; nút chỉ có icon phải có `aria-label`.
+- Responsive: desktop ≥1024px có cột "Mâm của bạn" bên phải; mobile dùng thanh dưới cùng + Sheet trượt lên.
+- **Không** dùng emoji trong giao diện web (Discord thì được).
+
+---
+
+## 15. Đặc tả màn hình
+
+Routes:
+
+| Path | Màn | Design |
+|---|---|---|
+| `/login` | Đăng nhập | (theo phong cách chung, chưa có mockup) |
+| `/` | Mâm hôm nay | `NinhBinh`, `NinhBinhMobile` |
+| `/orders/:id/pay` | Thanh toán | `ThanhToan`, `ThanhToanMobile` |
+| `/orders/:id/success` | Thành công | `ThanhCong`, `ThanhCongMobile` |
+| `/my-orders` | Đơn của tôi | (chưa có mockup) |
+| `/admin/menu` · `/admin/orders` · `/admin/settings` | Admin | (chưa có mockup, ưu tiên rõ ràng hơn trang trí) |
+
+Toast và hộp thoại dùng chung: `ThongBao`.
+
+### 15.1 Đăng nhập
+
+Logo "Cơm Trưa nhà mình", tranh Tràng An nhỏ, nút "Đăng nhập bằng Google (@ticketbox.vn)". Lỗi domain → thông báo thân thiện.
+
+**Chấp nhận khi:** tài khoản `@ticketbox.vn` vào được; gmail bị từ chối kèm thông báo; đã đăng nhập mà vào `/login` thì chuyển về `/`.
+
+### 15.2 Mâm hôm nay
+
+- **Nguồn dữ liệu:** menu `published` có `closes_at` sớm nhất mà còn lớn hơn `now()`; không có thì lấy menu `closed` gần nhất của hôm nay để hiện trạng thái đã chốt.
+- **Trạng thái trang:** đang mở (đếm ngược dấu triện "Chốt mâm sau 01:24") · đã chốt ("Đã chốt mâm · hẹn mai nhé!") · chưa có menu ("Hôm nay chưa có mâm, chờ chút nhé") · quán nghỉ (`settings.is_open = false`).
+- **Thẻ món:** ô chiếu cói + bát men lam, tên, giá, chip `tag` (VD "Đặc sản Ninh Bình"), chip "Còn N suất · nhanh tay nhé!" khi `quota - taken ≤ 3`, dấu "HẾT MẤT RỒI" khi hết suất hoặc `is_available = false`. Nút "Chọn" → stepper (− số +).
+- **Mâm của bạn:** desktop cột phải, mobile thanh dưới + Sheet. Dòng món kèm số suất viết tay, ô "Ghi chú (đặt hộ ai?)", tổng tiền, nút "Đặt cơm thôi!", dòng nhắc 15 phút + hủy trước 10 giờ.
+- **Phí dịch vụ:** khi `settings.service_fee > 0`, thêm dòng "Phí dịch vụ" ngay trên tổng tiền (tạm tính ở FE chỉ để hiển thị, số chính thức do DB tính) và gợi ý viết tay "Đặt chung một đơn cho cả nhóm thì chỉ mất một lần phí nhé!". Dòng mô tả dưới tiêu đề "Mâm cơm hôm nay" đổi theo: phí = 0 → "giá trọn suất, không phụ phí"; phí > 0 → "phí dịch vụ <X>đ/đơn" (mockup đang vẽ trường hợp phí = 0).
+- **Giỏ (Zustand persist):** lưu theo `menuId`; menu đổi thì xoá giỏ cũ. Mỗi lần mở trang, đối chiếu lại giá/tình trạng; món hết thì bỏ khỏi giỏ và báo.
+- **Đặt:** `POST /api/orders` → điều hướng `/orders/:id/pay`.
+
+**Chấp nhận khi:** không vượt 10 suất; đơn chờ thứ hai hiện dialog; món hết giữa chừng hiện dialog "Ối!" và cập nhật tổng; sau 10:00 không đặt được; giao diện đúng mockup ở 1280px và 390px.
+
+### 15.3 Thanh toán
+
+Theo mục 11. Trạng thái: **Đang chờ** (thẻ xanh, ba chấm), **Chuyển thiếu** (thẻ vàng, QR đổi số còn thiếu), **Hết hạn** (dấu "HẾT HẠN" phủ QR, nút "Đặt lại mâm này"). Đồng hồ "còn mm:ss" và thanh thời gian theo `payment_expires_at`. Mobile có nút "Lưu ảnh QR" và hướng dẫn quét ảnh từ thư viện. Có nút "Hủy đơn".
+
+**Chấp nhận khi:** giả lập webhook đủ tiền thì trong ≤5 giây tự sang trang thành công; webhook thiếu tiền thì hiện "còn thiếu"; quá hạn thì hiện "Hết hạn" và suất đã được trả.
+
+### 15.4 Thành công
+
+Dấu "ĐÃ NHẬN TIỀN", "Xong rồi nhé, <tên>!", tranh thuyền chở cơm, hành trình 4 bước (Đặt món ✓ → Thanh toán ✓ → Chốt mâm 10:00 → Cơm tới <giờ giao>), phiếu cơm (có dòng "Phí dịch vụ" nếu đơn có phí), ghi chú, nút "Xem đơn của tôi" / "Về mâm hôm nay".
+
+### 15.5 Đơn của tôi
+
+Danh sách đơn theo ngày (mới nhất trước): mã, món, tổng, trạng thái (chip màu), nút "Thanh toán tiếp" (đơn chờ) hoặc "Hủy đơn" (trước giờ chốt). Đơn bị hủy/hết hạn có hoàn tiền → hiện trạng thái hoàn ("Đang chờ hoàn" / "Đã hoàn"). Mục "Tài khoản nhận hoàn" để lưu sẵn (ngân hàng, số TK, tên chủ TK — cập nhật trực tiếp `profiles`).
+
+**Luồng hủy:** chưa trả → AlertDialog "Hủy đơn CMxxxx?"; đã trả mà chưa có TK nhận hoàn → Dialog form hoàn tiền (lưu profile rồi gọi hủy).
+
+### 15.6 Admin · Mâm hôm nay (`/admin/menu`)
+
+- Chọn ngày (mặc định hôm nay; lên menu trước cho ngày khác được, menu mở ngay khi Publish).
+- **Thư viện món**: thêm/sửa/lưu trữ món (tên, giá mặc định, tag).
+- **Menu ngày**: tick món từ thư viện, sửa giá ngày, số suất (để trống = không giới hạn), bật/tắt, kéo sắp xếp (tuỳ chọn). Nút "Copy menu hôm trước".
+- Nút **Publish** (gọi API → Discord), **Chốt sớm**, hiển thị trạng thái menu và số suất đã giữ.
+- Món đã có đơn: chỉ cho tắt, không cho xoá khỏi menu.
+
+### 15.7 Admin · Đơn hàng (`/admin/orders`)
+
+Realtime. Tabs:
+
+- **Gửi quán:** tổng suất theo món (từ `menu_item_summary`), nút "Chép" ra text để dán Zalo/Discord.
+- **Phát cơm:** theo người đặt: tên, món, ghi chú đặt hộ, trạng thái.
+- **Cần hoàn tiền:** mỗi dòng có QR hoàn (VietQR với TK người nhận, nội dung `HOAN <code>`), nút "Đã hoàn" (`status = done`, `done_at = now()`). Dòng thiếu TK nhận → lấy từ profile hiện tại nếu có, không thì hiện "Chưa có tài khoản — nhắn người đặt".
+- **Giao dịch chưa khớp:** `bank_transactions` có `match_status = 'no_order'`; ô nhập mã đơn → "Gán vào đơn", hoặc "Tạo yêu cầu hoàn".
+
+Nút **"Cơm đã tới"** (API → Discord). Admin hủy đơn bất kỳ.
+
+### 15.8 Admin · Cài đặt (`/admin/settings`)
+
+Công tắc tổng "Quán mở/nghỉ", giờ chốt, hạn thanh toán, giới hạn suất/đơn, đơn/ngày, nơi giao, giờ giao, tài khoản nhận tiền (chọn ngân hàng → lưu **BIN**, số TK, tên chủ TK), **phí dịch vụ mỗi đơn** (đ, 0 = không thu; kèm dòng "Tháng này đã nhận <N> giao dịch tiền vào" (đếm từ `bank_transactions`) để Baro so với quota gói SePay mà chỉnh phí). Đổi `cutoff_time` chỉ áp dụng cho menu tạo sau đó; đổi phí chỉ áp dụng cho đơn tạo sau đó.
+
+### 15.9 Toast & hộp thoại
+
+| Loại | Toast | Màu bóng | Tự ẩn |
+|---|---|---|---|
+| Thành công | "Đã nhận tiền, ngon lành!" · "Cơm về tới văn phòng rồi!" | `--nui` | 4s |
+| Thông tin | "Đã thêm <món> vào mâm" (nút Hoàn tác) | `--men-lam` | 4s |
+| Chú ý | "Còn 15 phút là chốt mâm" · "Mới nhận X, còn thiếu Y" | `--lua` | 6s |
+| Trung tính | "Đã chốt mâm hôm nay" | `--ink` | 4s |
+| Lỗi | "<món> vừa hết suất" · "Mất kết nối mạng" (nút Thử lại) | `--son` | giữ tới khi đóng |
+
+Vị trí: góc trên phải (desktop), trên giữa (mobile); tối đa 3 cái. Đang ở trang thanh toán mà tiền về thì **chuyển trang**, không cần toast.
+
+Hộp thoại: Hủy đơn chưa trả (AlertDialog) · Hủy đơn đã trả + form hoàn tiền (Dialog) · Còn đơn chờ thanh toán · Món vừa hết lúc đặt · Mâm của bạn trên mobile (Sheet). Nút nguy hiểm màu son, nằm bên phải.
+
+---
+
+## 16. Bảo mật
+
+- Secret chỉ nằm trong `wrangler secret`/GitHub secrets; **không commit**, không log.
+- RLS bật cho mọi bảng; `anon` không đọc được gì; người dùng chỉ thấy đơn của mình.
+- RPC chỉ `service_role` gọi; Worker lấy `user_id` từ JWT đã verify.
+- Webhook: HMAC + timestamp + kiểm tra `accountNumber` (+ IP allowlist của SePay nếu muốn).
+- Rate limit theo email; idempotency key khi tạo đơn.
+- Giá tính ở DB; snapshot giá vào `order_items`.
+- Discord: `allowed_mentions.parse = []`.
+- Devtools guard (răn đe, **không phải** lớp bảo mật):
+
+```ts
+// src/client/lib/devtools-guard.ts
+import DisableDevtool from 'disable-devtool';
+export function enableDevtoolsGuard() {
+  if (import.meta.env.DEV) return;
+  DisableDevtool({
+    md5: import.meta.env.VITE_DDT_MD5,   // bypass: thêm ?ddtk=<key bí mật> vào URL
+    disableMenu: true,
+    ondevtoolopen() { window.location.replace('https://thuvienphapluat.vn/'); },
+  });
+}
+```
+
+---
+
+## 17. Lộ trình theo Phase
+
+Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → commit `feat(phase-N): ...` → đánh dấu `[x]` trong file này → tóm tắt cho Baro những gì cần làm tay (nếu có).
+
+### Phase 0 — Việc Baro làm tay (trước khi code)
+
+- [ ] Mở tài khoản ngân hàng riêng (ưu tiên ngân hàng có API trực tiếp với SePay).
+- [ ] Đăng ký SePay, liên kết tài khoản; tạo webhook (chưa có URL thì để sau), lấy Secret Key và API token.
+- [ ] Tạo Cloudflare account (subdomain workers.dev: `comnhaminh`), Supabase project `com-trua` (Singapore), repo GitHub private `com-trua`.
+- [ ] Tạo Google OAuth client; **thử đăng nhập bằng tài khoản @ticketbox.vn**.
+- [ ] Tạo 2 webhook Discord: `#com-trua`, `#com-admin`.
+
+### Phase 1 — Scaffold & deploy
+
+- [ ] `npm create cloudflare@latest` (React + Vite + Worker), thêm Hono, Tailwind v4, shadcn (`init`), ESLint/Prettier, Vitest, path alias `@client`, `@worker`, `@shared`.
+- [ ] `wrangler.jsonc` theo mẫu dưới; route `/api/health`.
+- [ ] Nối GitHub với Workers Builds, khai báo build vars; deploy được lên `*.workers.dev`.
+
+```jsonc
+{
+  "name": "com-trua",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "<ngày setup>",
+  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "ratelimits": [
+    { "name": "ORDER_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "API_LIMITER",   "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "observability": { "enabled": true },
+  "vars": { "APP_URL": "https://com-trua.comnhaminh.workers.dev", "SUPABASE_URL": "", "SHOP_ACCOUNT_NO": "" }
+}
+```
+
+**Xong khi:** mở URL production thấy trang trống của app, `GET /api/health` trả `{ ok: true }`, push lên `main` tự deploy.
+
+### Phase 2 — Database & đăng nhập
+
+- [ ] Apply `001_init.sql`, `002_dish_tag.sql`, `003_service_fee.sql`; viết `seed.sql`; chạy `supabase/tests/10_scenarios.sql` trên DB local — tất cả `OK`.
+- [ ] Bật Google provider; trang `/login`; route guard; middleware `auth`, `admin` ở Worker.
+- [ ] Generate type: `supabase gen types typescript` → `src/shared/db.types.ts`.
+
+**Xong khi:** login bằng @ticketbox.vn được, gmail bị chặn; user thường vào `/admin` bị đẩy ra; Worker từ chối request không có token.
+
+### Phase 3 — Design system
+
+- [ ] Tokens + font (`@fontsource`), `index.css` như mục 14.3, theme lại shadcn.
+- [ ] Component brand (mục 14.4) và component cơ bản: `Button` (primary son / ink / outline / text), `Chip`, `Seal`, `Stepper`, `Card` viền mực, `Input`, Toast (Sonner) theo 5 loại, Dialog/AlertDialog/Sheet đã chỉnh theme.
+- [ ] Trang `/dev/kitchen-sink` (chỉ bật ở DEV) hiển thị toàn bộ để so với `docs/design/ThongBao.dc.html`.
+
+**Xong khi:** kitchen-sink khớp mockup về màu, chữ, viền, bóng.
+
+### Phase 4 — Admin: món & menu ngày
+
+- [ ] `/admin/menu`: thư viện món, menu theo ngày, copy menu hôm trước, bật/tắt, số suất.
+- [ ] API `publish`, `close`; Discord "mâm đã mở".
+- [ ] `/admin/settings`.
+
+**Xong khi:** Baro tạo và publish được menu trong < 3 phút, kênh `#com-trua` nhận tin đúng mẫu.
+
+### Phase 5 — Mâm hôm nay (người dùng)
+
+- [ ] Trang `/` đủ các trạng thái (mục 15.2), desktop + mobile, giỏ Zustand.
+- [ ] `POST /api/orders` + rate limit + idempotency + ánh xạ lỗi.
+- [ ] Dialog "còn đơn chờ", "món vừa hết".
+
+**Xong khi:** đặt được đơn, chuyển sang trang thanh toán; các tình huống lỗi hiển thị đúng mục 10.
+
+### Phase 6 — Thanh toán & thành công
+
+- [ ] Trang thanh toán (mục 15.3) với VietQR, nút chép, đồng hồ, Realtime + polling.
+- [ ] Webhook SePay (mục 11.2), Discord admin khi có tiền.
+- [ ] Trang thành công (mục 15.4).
+- [ ] Test bằng SePay CLI/sandbox.
+
+**Xong khi:** giả lập chuyển đủ → tự sang thành công ≤5s; chuyển thiếu → "còn thiếu"; webhook gửi lại không tạo trùng.
+
+### Phase 7 — Đơn của tôi & hủy/hoàn
+
+- [ ] `/my-orders`, form tài khoản nhận hoàn, luồng hủy (2 dialog), hiển thị trạng thái hoàn.
+
+**Xong khi:** hủy trước 10:00 trả suất về menu; đơn đã trả tạo dòng hoàn tiền có đủ thông tin nhận.
+
+### Phase 8 — Admin: vận hành
+
+- [ ] `/admin/orders` 4 tab (mục 15.7), QR hoàn tiền, gán giao dịch, admin hủy đơn, "Cơm đã tới".
+
+**Xong khi:** một ngày vận hành thử chỉ cần dùng app (không mở Supabase dashboard).
+
+### Phase 9 — Cron & đối soát
+
+- [ ] `scheduled()` theo mục 12; Discord 9:45 / chốt / tổng hợp gửi quán; đối soát SePay API.
+
+**Xong khi:** đặt `closes_at` về quá khứ → trong ≤5 phút menu chốt, tin Discord đúng; xoá 1 dòng `bank_transactions` → cron đối soát bù lại.
+
+### Phase 10 — Hoàn thiện & go-live
+
+- [ ] Devtools guard, error boundary, trang 404, kiểm tra trợ năng (bàn phím, `aria-label`, tương phản).
+- [ ] GitHub Actions backup (mục 19), Playwright e2e (mục 18).
+- [ ] Chạy thử 2–3 người với tiền thật số nhỏ, thử 2–3 app ngân hàng khác nhau (nội dung CK không bị cắt).
+- [ ] Mở cho cả nhóm.
+
+---
+
+## 18. Kiểm thử
+
+- **DB:** `supabase/tests/10_scenarios.sql` (chặn domain, giờ chốt VN, hết suất, idempotency, 1 đơn chờ, thiếu → đủ, webhook trùng, trả 2 lần, tiền về muộn, giao dịch không khớp, hủy cần TK nhận hoàn, trả suất, RLS, chốt mâm). Trên Supabase local không cần file stub `00_postgres_stub.sql`.
+- **Unit (Vitest):** `verifyHmac`, tiện ích giờ VN (đếm ngược, cửa sổ 09:45), ánh xạ lỗi, `vietQrUrl`, logic giỏ (giới hạn 10 suất).
+- **E2E (Playwright):** đăng nhập (dùng session test), đặt đơn → webhook tự ký → trang thành công; chuyển thiếu; hết hạn; hủy + hoàn; admin publish → người dùng thấy menu.
+- **Thủ công trước go-live:** chuyển khoản thật số nhỏ; kiểm tra tin Discord; xem trên iPhone + Android + desktop.
+
+---
+
+## 19. Vận hành & chi phí
+
+**Backup hằng đêm** — `.github/workflows/db-backup.yml`:
+
+```yaml
+name: db-backup
+on:
+  schedule: [{ cron: "0 17 * * *" }]   # 00:00 giờ VN
+  workflow_dispatch:
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: supabase/setup-cli@v1
+      - run: |
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" --data-only -f data.sql
+          tar czf backup.tgz schema.sql data.sql
+          gpg --batch --yes --passphrase "$BACKUP_PASSPHRASE" -c backup.tgz
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "db-${{ github.run_id }}", path: backup.tgz.gpg, retention-days: 30 }
+```
+
+Dữ liệu có email và số tài khoản của đồng nghiệp nên **bắt buộc mã hoá** trước khi lưu.
+
+**Một môi trường duy nhất** (để tiết kiệm công sức): 1 Supabase project `com-trua`, 1 Worker `com-trua`, 1 tài khoản SePay.
+
+- Dev ở máy: ưu tiên `supabase start` (DB local, cần Docker) để không đụng dữ liệu thật. Không có Docker thì trỏ thẳng vào project thật, nhưng chỉ thoải mái **trước go-live**.
+- Trong lúc phát triển, đặt `DISCORD_WEBHOOK_PUBLIC` và `DISCORD_WEBHOOK_ADMIN` trỏ vào một kênh test (VD `#com-test`) để tin thử không lọt vào `#com-trua`.
+- Trước khi mở cho mọi người: xoá dữ liệu thử (`orders`, `order_items`, `bank_transactions`, `refunds`, `daily_menus`), đổi webhook Discord về kênh thật.
+- Sau go-live: migration chạy thử trên DB local trước; deploy ngoài khung 08:00–12:00; test thanh toán thật chỉ với số tiền nhỏ.
+
+**Theo dõi:** Workers Logs (bật `observability`), tab Giao dịch của SePay, số giao dịch SePay đã dùng trong tháng.
+
+**Chi phí**
+
+| Hạng mục | Chi phí |
+|---|---|
+| Cloudflare Workers, Workers Builds | 0đ |
+| Supabase | 0đ (chưa cần Pro) |
+| GitHub, Google OAuth, Discord, VietQR Quick Link | 0đ |
+| SePay | 0đ nếu ≤ 50 giao dịch tiền vào/tháng; ~220 giao dịch/tháng thì từ ~120.000đ/tháng (gói Startup 180 GD + phí vượt). Bù bằng phí dịch vụ mỗi đơn (mục 2), mặc định chưa thu |
+| Tài khoản ngân hàng | Thường 0đ; tắt SMS Banking |
+| Domain | 0đ khi dùng `*.workers.dev` |
+
+---
+
+## 20. Câu hỏi mở
+
+| # | Câu hỏi | Ai trả lời | Chặn việc? |
+|---|---|---|---|
+| 1 | Ngân hàng nào cho tài khoản nhận tiền? (ảnh hưởng luật nội dung CK, BIN) | Baro | Chặn Phase 6 |
+| 2 | Giờ giao cơm cố định 11:45 hay đổi theo ngày? | Baro | Không |
+| 3 | Tên quán / có hiển thị tên quán trên trang không? | Baro | Không |
+| 4 | Workspace công ty có chặn OAuth app ngoài không? | Baro (test Phase 0) | Chặn Phase 2 |
+| 5 | Có cần màn đăng nhập/Đơn của tôi/Admin dạng mockup trước khi code không? | Baro | Không |
+| 6 | Hủy đơn có hoàn cả phí dịch vụ không? (đang mặc định: hoàn toàn bộ, kể cả phí) | Baro | Không |
+| 7 | Subdomain `comnhaminh` còn trống không? Bị trùng thì chọn tên khác và sửa mục 2.1 + `wrangler.jsonc` | Baro (Phase 0) | Không |

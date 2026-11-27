@@ -1,0 +1,96 @@
+-- Kịch bản kiểm thử DB: chạy sau khi apply migrations. Mỗi NOTICE "OK ..." là một case pass; lỗi "FAIL ..." là case hỏng.
+\set ON_ERROR_STOP 1
+\set QUIET 1
+-- 1. Chặn domain
+do $$ begin
+  begin insert into auth.users (email) values ('a@gmail.com'); raise exception 'FAIL';
+  exception when others then if sqlerrm not like 'Chỉ chấp nhận%' then raise exception 'FAIL 1: %', sqlerrm; end if;
+    raise notice 'OK 1 gmail bị chặn: %', sqlerrm; end;
+end $$;
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000001','Baro@TicketBox.vn','{"full_name":"Baro"}'),
+ ('00000000-0000-0000-0000-000000000002','lan@ticketbox.vn','{"name":"Lan"}'),
+ ('00000000-0000-0000-0000-000000000003','minh@ticketbox.vn','{}');
+update profiles set role='admin' where email='baro@ticketbox.vn';
+select email, full_name, role from profiles order by email;
+
+-- 2. Menu + giờ chốt tự tính theo giờ VN
+insert into dishes (name, default_price) values ('Cơm gà', 45000), ('Cá kho', 40000);
+insert into daily_menus (menu_date) values ('2026-11-30');
+select menu_date, closes_at at time zone 'Asia/Ho_Chi_Minh' as chot_gio_vn from daily_menus;
+update daily_menus set closes_at = now() + interval '1 hour', status='published', published_at=now();
+insert into daily_menu_items (menu_id, dish_id, price, quota)
+  select 1, id, default_price, case when name='Cá kho' then 2 end from dishes;
+
+-- 3. Đặt đơn, hết suất, idempotency, 1 đơn chờ/người
+select code, total, status from create_order('00000000-0000-0000-0000-000000000002', 1,
+  '[{"menu_item_id":2,"qty":2}]', 'đặt hộ Minh', 'k1') \gset lan_
+\echo Lan order :lan_code total :lan_total
+do $$ begin
+  perform create_order('00000000-0000-0000-0000-000000000003', 1, '[{"menu_item_id":2,"qty":1}]', null, 'm1');
+  raise exception 'FAIL 3';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 3a: %', sqlerrm; end $$;
+select case when (select code from create_order('00000000-0000-0000-0000-000000000002',1,'[{"menu_item_id":2,"qty":2}]',null,'k1')) = :'lan_code'
+  then 'OK 3b idempotent' else 'FAIL 3b' end;
+do $$ begin
+  perform create_order('00000000-0000-0000-0000-000000000002', 1, '[{"menu_item_id":1,"qty":1}]', null, 'k2');
+  raise exception 'FAIL 3c';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 3c: %', sqlerrm; end $$;
+select id, taken, quota from daily_menu_items order by id;
+
+-- 4. Thanh toán: thiếu → đủ → webhook trùng → trả trùng
+select apply_bank_transaction(jsonb_build_object('id',1,'transferAmount',70000,'content','MBVCB '||:'lan_code'||' chuyen tien','transactionDate','2026-11-30 09:10:00')) as r1;
+select apply_bank_transaction(jsonb_build_object('id',2,'transferAmount',10000,'code',:'lan_code','content','x','transactionDate','2026-11-30 09:11:00')) as r2;
+select apply_bank_transaction(jsonb_build_object('id',2,'transferAmount',10000,'code',:'lan_code','content','x')) as r3_dup_webhook;
+select apply_bank_transaction(jsonb_build_object('id',3,'transferAmount',80000,'content',lower(:'lan_code'))) as r4_paid_twice;
+select code, status, paid_amount from orders;
+
+-- 5. Minh đặt, hết hạn, tiền về muộn
+select code from create_order('00000000-0000-0000-0000-000000000003', 1, '[{"menu_item_id":1,"qty":1}]', null, 'm2') \gset minh_
+update orders set payment_expires_at = now() - interval '1 second' where code = :'minh_code';
+select expire_overdue_orders() as expired_count;
+select apply_bank_transaction(jsonb_build_object('id',4,'transferAmount',45000,'content',:'minh_code')) as r5_late;
+
+-- 6. Giao dịch không khớp → admin gán tay vào đơn mới
+select apply_bank_transaction(jsonb_build_object('id',5,'transferAmount',45000,'content','tien com')) as r6;
+select code from create_order('00000000-0000-0000-0000-000000000003', 1, '[{"menu_item_id":1,"qty":1}]', null, 'm3') \gset minh2_
+select admin_assign_transaction(5, lower(:'minh2_code')) as r6_assign;
+
+-- 7. Lan hủy: chưa có STK nhận hoàn → chặn; có rồi → hủy + hoàn + trả suất
+do $$ begin
+  perform cancel_order('00000000-0000-0000-0000-000000000002', (select id from orders where user_id='00000000-0000-0000-0000-000000000002'));
+  raise exception 'FAIL 7';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 7a: %', sqlerrm; end $$;
+update profiles set refund_bank_code='MB', refund_account_no='0123456789', refund_account_name='NGUYEN THI LAN' where email='lan@ticketbox.vn';
+select status, cancelled_by from cancel_order('00000000-0000-0000-0000-000000000002', (select id from orders where user_id='00000000-0000-0000-0000-000000000002'));
+select id, taken from daily_menu_items order by id;
+select r.reason, r.amount, r.to_account_no, o.code from refunds r left join orders o on o.id=r.order_id order by r.id;
+select sepay_id, match_status from bank_transactions order by 1;
+select * from menu_item_summary;
+
+-- 8. RLS
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002', false);
+select 'lan sees orders' as t, count(*) from orders;
+select 'lan sees bank_tx' as t, count(*) from bank_transactions;
+update profiles set refund_account_no='999' where id = auth.uid();
+do $$ begin update profiles set role='admin' where id = auth.uid(); raise exception 'FAIL 8a';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8a: %', sqlerrm; end $$;
+do $$ begin perform create_order(auth.uid(), 1, '[]', null, 'x'); raise exception 'FAIL 8b';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8b: %', sqlerrm; end $$;
+do $$ begin insert into dishes(name, default_price) values ('hack', 1); raise exception 'FAIL 8c';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8c: %', sqlerrm; end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001', false);
+select 'admin sees orders' as t, count(*) from orders;
+select 'admin sees bank_tx' as t, count(*) from bank_transactions;
+insert into dishes(name, default_price) values ('Canh chua', 15000);
+reset role;
+set role anon;
+do $$ begin perform count(*) from daily_menus; raise exception 'FAIL 8d';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8d anon: %', sqlerrm; end $$;
+reset role;
+
+-- 9. Tới giờ chốt
+update daily_menus set closes_at = now() - interval '1 second';
+select id, status from close_due_menus();
+select code, status from orders order by created_at;
