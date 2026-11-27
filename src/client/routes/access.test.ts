@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   decideAdminAccess,
-  decideLoginAccess,
+  decideCallbackOutcome,
   decideUserAccess,
   roleStatusFrom,
   type RoleStatus,
@@ -14,8 +14,8 @@ describe('decideUserAccess (trang cần đăng nhập)', () => {
     expect(decideUserAccess('loading')).toBe('wait');
   });
 
-  test('sends a signed-out visitor to the login page', () => {
-    expect(decideUserAccess('signed-out')).toBe('to-login');
+  test('asks a signed-out visitor to log in', () => {
+    expect(decideUserAccess('signed-out')).toBe('ask-login');
   });
 
   test('lets a signed-in user in', () => {
@@ -25,9 +25,9 @@ describe('decideUserAccess (trang cần đăng nhập)', () => {
 
 describe('decideAdminAccess (/admin/*)', () => {
   test.each(EVERY_ROLE_STATUS)(
-    'sends a signed-out visitor to the login page whatever role is cached (%s)',
+    'asks a signed-out visitor to log in whatever role is cached (%s)',
     (role) => {
-      expect(decideAdminAccess('signed-out', role)).toBe('to-login');
+      expect(decideAdminAccess('signed-out', role)).toBe('ask-login');
     },
   );
 
@@ -55,17 +55,34 @@ describe('decideAdminAccess (/admin/*)', () => {
   });
 });
 
-describe('decideLoginAccess (/login)', () => {
-  test('waits while the session is still loading', () => {
-    expect(decideLoginAccess('loading')).toBe('wait');
+describe('decideCallbackOutcome (/auth/callback)', () => {
+  test('reports the auth error as soon as the URL carries one, whatever the session says', () => {
+    expect(decideCallbackOutcome('loading', 'domain-not-allowed', true)).toBe('failed');
+    expect(decideCallbackOutcome('signed-out', 'login-failed', false)).toBe('failed');
   });
 
-  test('shows the login page to a signed-out visitor', () => {
-    expect(decideLoginAccess('signed-out')).toBe('allow');
+  test('waits while Supabase is still exchanging the code for a session', () => {
+    expect(decideCallbackOutcome('loading', null, true)).toBe('wait');
   });
 
-  test('sends an already signed-in user to the home page', () => {
-    expect(decideLoginAccess('signed-in')).toBe('to-home');
+  test('also waits for the session before deciding when the URL has no code', () => {
+    expect(decideCallbackOutcome('loading', null, false)).toBe('wait');
+  });
+
+  test('continues to the page the user wanted once signed in', () => {
+    expect(decideCallbackOutcome('signed-in', null, true)).toBe('continue');
+  });
+
+  test('does not act on a saved intent when a signed-in user opens the callback page directly', () => {
+    expect(decideCallbackOutcome('signed-in', null, false)).toBe('to-home');
+  });
+
+  test('reports a failure when a code was present but no session came out of it', () => {
+    expect(decideCallbackOutcome('signed-out', null, true)).toBe('failed');
+  });
+
+  test('just goes home when someone opens the callback page directly', () => {
+    expect(decideCallbackOutcome('signed-out', null, false)).toBe('to-home');
   });
 });
 

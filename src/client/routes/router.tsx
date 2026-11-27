@@ -1,29 +1,32 @@
 import { createBrowserRouter, Navigate } from 'react-router';
-import { LOGIN_PATH } from '@client/lib/auth';
+import { AUTH_CALLBACK_PATH, HOME_PATH } from '@client/lib/login-intent';
 import { AdminHomePage } from '@client/pages/admin/AdminHome';
+import { AuthCallbackPage } from '@client/pages/AuthCallback';
 import { HomePage } from '@client/pages/Home';
-import { LoginPage } from '@client/pages/Login';
-import { RedirectIfSignedIn, RequireAdmin, RequireAuth } from './guards';
+import { RequireAdmin, RequireAuth } from './guards';
+import { RootLayout } from './RootLayout';
 
-// Bảng route (PLAN mục 15). Phase 2 mới có /login và hai trang giữ chỗ.
+// Bảng route (PLAN mục 15). Không có trang đăng nhập riêng: modal mở theo `?login=1`.
 export const router = createBrowserRouter([
   {
-    element: <RedirectIfSignedIn />,
-    children: [{ path: LOGIN_PATH, element: <LoginPage /> }],
-  },
-  {
-    element: <RequireAuth />,
+    element: <RootLayout />,
     children: [
-      { path: '/', element: <HomePage /> },
+      { path: HOME_PATH, element: <HomePage /> },
+      { path: AUTH_CALLBACK_PATH, element: <AuthCallbackPage /> },
       {
-        path: '/admin',
-        element: <RequireAdmin />,
+        element: <RequireAuth />,
         children: [
-          { index: true, element: <AdminHomePage /> },
-          { path: '*', element: <AdminHomePage /> },
+          {
+            path: '/admin',
+            element: <RequireAdmin />,
+            children: [
+              { index: true, element: <AdminHomePage /> },
+              { path: '*', element: <AdminHomePage /> },
+            ],
+          },
         ],
       },
+      { path: '*', element: <Navigate to={HOME_PATH} replace /> },
     ],
   },
-  { path: '*', element: <Navigate to="/" replace /> },
 ]);

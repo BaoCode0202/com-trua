@@ -1,17 +1,18 @@
 import { ALLOWED_EMAIL_DOMAIN } from '@shared/constants';
+import { AUTH_CALLBACK_PATH, saveLoginIntent, type LoginIntent } from './login-intent';
 import { supabase } from './supabase';
 
-export const LOGIN_PATH = '/login';
-
 /**
- * Mở trang đăng nhập Google. `hd` chỉ là gợi ý giao diện cho Google;
- * việc chặn email ngoài domain do trigger handle_new_user đảm nhiệm (PLAN mục 9).
+ * Lưu ý định (quay về đâu, có đặt đơn tiếp không) rồi mở trang đăng nhập Google.
+ * `hd` chỉ là gợi ý giao diện cho Google; việc chặn email ngoài domain do trigger
+ * handle_new_user đảm nhiệm (PLAN mục 9).
  */
-export async function signInWithGoogle(): Promise<void> {
+export async function signInWithGoogle(intent: LoginIntent): Promise<void> {
+  saveLoginIntent(intent);
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: `${window.location.origin}${LOGIN_PATH}`,
+      redirectTo: `${window.location.origin}${AUTH_CALLBACK_PATH}`,
       queryParams: { hd: ALLOWED_EMAIL_DOMAIN, prompt: 'select_account' },
     },
   });

@@ -11,7 +11,8 @@ export function SignOutButton() {
     setIsSigningOut(true);
     setErrorMessage(null);
     try {
-      // Thành công thì SessionProvider đổi trạng thái và guard đưa về /login.
+      // Thành công thì SessionProvider đổi trạng thái: trang công khai hiện lại nút "Đăng nhập",
+      // còn route cần đăng nhập thì guard đưa về trang chủ và mở modal.
       await signOut();
     } catch (error) {
       console.error(error);

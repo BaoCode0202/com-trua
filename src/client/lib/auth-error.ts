@@ -1,6 +1,8 @@
 // Đọc lỗi mà Supabase gắn vào URL sau khi đăng nhập Google không thành công.
 
-export type AuthErrorKind = 'domain-not-allowed' | 'login-failed';
+const AUTH_ERROR_KINDS = ['domain-not-allowed', 'login-failed'] as const;
+
+export type AuthErrorKind = (typeof AUTH_ERROR_KINDS)[number];
 
 const ERROR_PARAMS = ['error', 'error_code', 'error_description'] as const;
 
@@ -8,8 +10,11 @@ const ERROR_PARAMS = ['error', 'error_code', 'error_description'] as const;
 // Chỉ dựa vào mô tả: mã `unexpected_failure` còn dùng cho nhiều sự cố khác của máy chủ.
 const DOMAIN_REJECTED_DESCRIPTION = /database error saving new user/i;
 
+// Lời theo mockup DangNhap (trạng thái "Sai tài khoản"). Supabase không cho biết email vừa dùng,
+// nên không nêu được địa chỉ cụ thể như trong mockup.
 const MESSAGES: Readonly<Record<AuthErrorKind, string>> = {
-  'domain-not-allowed': 'Chỉ dùng được tài khoản @ticketbox.vn nhé',
+  'domain-not-allowed':
+    'Tài khoản vừa dùng không phải mail công ty rồi. Thử lại bằng tài khoản @ticketbox.vn nhé.',
   'login-failed': 'Đăng nhập chưa được. Bạn nhớ dùng tài khoản @ticketbox.vn rồi thử lại nhé.',
 };
 
@@ -21,15 +26,20 @@ function collectParams(search: string, hash: string): URLSearchParams {
   return merged;
 }
 
+export function isAuthErrorKind(value: unknown): value is AuthErrorKind {
+  return AUTH_ERROR_KINDS.some((kind) => kind === value);
+}
+
 export function hasAuthErrorParams(search: string, hash: string): boolean {
   const params = collectParams(search, hash);
   return ERROR_PARAMS.some((name) => params.has(name));
 }
 
-export function readAuthError(url: URL): AuthErrorKind | null {
-  if (!hasAuthErrorParams(url.search, url.hash)) return null;
+/** `search` và `hash` lấy từ location hiện tại. Trả về null khi URL không mang lỗi đăng nhập. */
+export function readAuthError(search: string, hash: string): AuthErrorKind | null {
+  if (!hasAuthErrorParams(search, hash)) return null;
 
-  const description = collectParams(url.search, url.hash).get('error_description') ?? '';
+  const description = collectParams(search, hash).get('error_description') ?? '';
   return DOMAIN_REJECTED_DESCRIPTION.test(description) ? 'domain-not-allowed' : 'login-failed';
 }
 

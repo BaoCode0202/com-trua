@@ -1,12 +1,17 @@
 // Logic thuần của route guard, tách khỏi React để test được.
 // Đây chỉ là điều hướng cho tiện dùng: quyền thật do RLS và middleware của Worker kiểm tra.
 
+import type { AuthErrorKind } from '@client/lib/auth-error';
+
 export type SessionStatus = 'loading' | 'signed-in' | 'signed-out';
 
 /** `unavailable`: không đọc được profile (lỗi mạng...). Coi như không phải admin. */
 export type RoleStatus = 'loading' | 'user' | 'admin' | 'unavailable';
 
-export type AccessDecision = 'wait' | 'allow' | 'to-login' | 'to-home';
+/** `ask-login`: về trang chủ và mở modal đăng nhập, kèm đường dẫn muốn quay lại (PLAN mục 9). */
+export type AccessDecision = 'wait' | 'allow' | 'ask-login' | 'to-home';
+
+export type CallbackOutcome = 'wait' | 'continue' | 'failed' | 'to-home';
 
 /** Phần của kết quả truy vấn profile mà guard cần. */
 export interface ProfileQueryState {
@@ -16,7 +21,7 @@ export interface ProfileQueryState {
 
 export function decideUserAccess(session: SessionStatus): AccessDecision {
   if (session === 'loading') return 'wait';
-  return session === 'signed-in' ? 'allow' : 'to-login';
+  return session === 'signed-in' ? 'allow' : 'ask-login';
 }
 
 export function decideAdminAccess(session: SessionStatus, role: RoleStatus): AccessDecision {
@@ -26,9 +31,20 @@ export function decideAdminAccess(session: SessionStatus, role: RoleStatus): Acc
   return role === 'admin' ? 'allow' : 'to-home';
 }
 
-export function decideLoginAccess(session: SessionStatus): AccessDecision {
+/**
+ * Trang /auth/callback: Supabase đưa người dùng về đây kèm `?code=` (thành công) hoặc tham số lỗi.
+ * `hasAuthCode` = URL có `code`, tức là vừa đi qua Google chứ không phải ai đó mở thẳng trang này.
+ */
+export function decideCallbackOutcome(
+  session: SessionStatus,
+  authError: AuthErrorKind | null,
+  hasAuthCode: boolean,
+): CallbackOutcome {
+  if (authError) return 'failed';
   if (session === 'loading') return 'wait';
-  return session === 'signed-in' ? 'to-home' : 'allow';
+  // Không có `code`: ai đó mở thẳng trang này, không dùng tới ý định đã lưu.
+  if (!hasAuthCode) return 'to-home';
+  return session === 'signed-in' ? 'continue' : 'failed';
 }
 
 // Ưu tiên dữ liệu đã có: lần tải lại ngầm bị lỗi không được đẩy admin ra khỏi trang.
