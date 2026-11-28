@@ -110,6 +110,43 @@ create table zz_default_privilege_probe (id int);
 select case when has_table_privilege('anon', 'zz_default_privilege_probe', 'select') then 'FAIL 8j' else 'OK 8j bảng mới không tự mở cho anon' end;
 drop table zz_default_privilege_probe;
 
+-- 10. Phí dịch vụ khi hủy / hết hạn (migration 006). Chạy TRƯỚC mục 9 vì cần menu còn mở.
+--     Món 1 (Cơm gà) 45.000đ + phí 2.000đ = 47.000đ mỗi đơn.
+update settings set service_fee = 2000;
+update profiles set refund_bank_code='MB', refund_account_no='111222333', refund_account_name='BARO' where email='baro@ticketbox.vn';
+-- 10a. Người đặt tự hủy đơn đã trả đủ: hoàn tiền món, không hoàn phí
+select id, code, total from create_order('00000000-0000-0000-0000-000000000001', 1, '[{"menu_item_id":1,"qty":1}]', null, 'f1') \gset f1_
+select apply_bank_transaction(jsonb_build_object('id',101,'transferAmount',47000,'content',:'f1_code')) as f1_pay;
+select status as f1_status from cancel_order('00000000-0000-0000-0000-000000000001', :'f1_id');
+select case when :f1_total = 47000 and (select sum(amount) from refunds where order_id = :'f1_id') = 45000 then 'OK 10a tự hủy đơn đã trả: hoàn 45.000, giữ phí 2.000' else 'FAIL 10a' end;
+-- 10b. Admin hủy (VD quán báo hết món): hoàn cả phí
+select id, code from create_order('00000000-0000-0000-0000-000000000001', 1, '[{"menu_item_id":1,"qty":1}]', null, 'f2') \gset f2_
+select apply_bank_transaction(jsonb_build_object('id',102,'transferAmount',47000,'content',:'f2_code')) as f2_pay;
+select status as f2_status from admin_cancel_order(:'f2_id', 'quán báo hết món');
+select case when (select sum(amount) from refunds where order_id = :'f2_id') = 47000 then 'OK 10b admin hủy: hoàn đủ 47.000 gồm cả phí' else 'FAIL 10b' end;
+-- 10c. Chuyển thiếu rồi hết hạn: hoàn phần đã chuyển trừ phí
+select id, code from create_order('00000000-0000-0000-0000-000000000001', 1, '[{"menu_item_id":1,"qty":1}]', null, 'f3') \gset f3_
+select apply_bank_transaction(jsonb_build_object('id',103,'transferAmount',30000,'content',:'f3_code')) as f3_pay;
+update orders set payment_expires_at = now() - interval '1 second' where id = :'f3_id';
+select expire_overdue_orders() as f3_expired;
+select case when (select sum(amount) from refunds where order_id = :'f3_id') = 28000 then 'OK 10c chuyển thiếu hết hạn: hoàn 28.000 (đã trừ phí)' else 'FAIL 10c' end;
+-- 10d. Chuyển ít hơn cả phí rồi hết hạn: không hoàn gì
+select id, code from create_order('00000000-0000-0000-0000-000000000001', 1, '[{"menu_item_id":1,"qty":1}]', null, 'f4') \gset f4_
+select apply_bank_transaction(jsonb_build_object('id',104,'transferAmount',1500,'content',:'f4_code')) as f4_pay;
+update orders set payment_expires_at = now() - interval '1 second' where id = :'f4_id';
+select expire_overdue_orders() as f4_expired;
+select case when (select count(*) from refunds where order_id = :'f4_id') = 0 then 'OK 10d chuyển ít hơn phí rồi hết hạn: không hoàn' else 'FAIL 10d' end;
+-- 10e. Chuyển thừa rồi tự hủy: phần thừa chỉ hoàn một lần, tổng hoàn = đã trả − phí
+select id, code from create_order('00000000-0000-0000-0000-000000000001', 1, '[{"menu_item_id":1,"qty":1}]', null, 'f5') \gset f5_
+select apply_bank_transaction(jsonb_build_object('id',105,'transferAmount',50000,'content',:'f5_code')) as f5_pay;
+select status as f5_status from cancel_order('00000000-0000-0000-0000-000000000001', :'f5_id');
+select case when (select sum(amount) from refunds where order_id = :'f5_id') = 48000 then 'OK 10e chuyển thừa rồi tự hủy: tổng hoàn 48.000 = 50.000 − phí' else 'FAIL 10e' end;
+-- 10f. Không còn gì phải hoàn thì hủy không đòi tài khoản nhận hoàn (Minh chưa lưu tài khoản)
+select id, code from create_order('00000000-0000-0000-0000-000000000003', 1, '[{"menu_item_id":1,"qty":1}]', null, 'g1') \gset g1_
+select apply_bank_transaction(jsonb_build_object('id',106,'transferAmount',1500,'content',:'g1_code')) as g1_pay;
+select case when (select status from cancel_order('00000000-0000-0000-0000-000000000003', :'g1_id')) = 'cancelled' and (select count(*) from refunds where order_id = :'g1_id') = 0 then 'OK 10f đã trả không quá phí: hủy được, không cần tài khoản nhận hoàn' else 'FAIL 10f' end;
+update settings set service_fee = 0;
+
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';
 select id, status from close_due_menus();

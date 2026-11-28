@@ -614,6 +614,16 @@ export type Database = {
         };
         Returns: undefined;
       };
+      refundable_on_cancel: {
+        Args: {
+          p_keep_fee: boolean;
+          p_order: Omit<
+            Database['public']['Tables']['orders']['Row'],
+            Database['public']['Tables']['orders']['ComputedFields']
+          >;
+        };
+        Returns: number;
+      };
       release_quota: { Args: { p_order_id: string }; Returns: undefined };
     };
     Enums: {
