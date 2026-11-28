@@ -8,7 +8,7 @@
 -- Cài đặt: tài khoản nhận tiền GIẢ, chỉ để dựng giao diện ở local.
 update settings
    set delivery_place    = 'Văn phòng',
-       delivery_time     = '11:45',
+       delivery_time     = '12:00',
        bank_code         = '970422',               -- mã BIN mẫu để ảnh VietQR hiển thị được
        bank_account_no   = '0000000000',           -- số tài khoản giả
        bank_account_name = 'TAI KHOAN THU NGHIEM'; -- tên giả

@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Cơm Trưa nhà mình – Đơn của tôi (mobile)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=Be+Vietnam+Pro:wght@400;500;600;700;800&amp;family=Patrick+Hand&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8E2A1F}a:hover{color:#6E2018}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #F6EFE0; color: #23201C; font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.45">
+
+<svg width="0" height="0" aria-hidden="true" style="position: absolute">
+<defs>
+<pattern id="dmDo" width="140" height="140" patternUnits="userSpaceOnUse">
+<rect width="140" height="140" fill="#F6EFE0"></rect>
+<path d="M12 20l14 3M60 8l9 6M100 30l16-2M30 70l12 5M80 64l-10 8M118 84l12 4M18 112l15-3M66 120l10 6M104 126l-12 3" stroke="#E6D8BC" stroke-width="1.2" stroke-linecap="round"></path>
+</pattern>
+</defs>
+</svg>
+<svg aria-hidden="true" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%"><rect width="100%" height="100%" fill="url(#dmDo)"></rect></svg>
+
+<div style="position: relative">
+<header style="height: 62px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; background: #FFFBF2; border-bottom: 3px solid #23201C">
+<a href="#" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #23201C">
+<span style="width: 40px; height: 40px; border-radius: 50%; background: {{accent}}; border: 2.5px solid #23201C; box-shadow: 2px 2px 0 #23201C; display: flex; align-items: center; justify-content: center">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#FFFBF2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"></path><path d="M7 11c.5-2.5 2.6-4 5-4s4.5 1.5 5 4"></path><path d="M14 2.5l5 5M17 1.5l4 4"></path></svg>
+</span>
+<span style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 22px">Cơm Trưa</span><span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 19px; color: {{accent}}">nhà mình</span></span>
+</a>
+<button type="button" aria-label="Tài khoản của Trung" style="width: 44px; height: 44px; border-radius: 50%; border: 2px solid #23201C; background: #2F6B5E; color: #FFFBF2; font: inherit; font-size: 15px; font-weight: 800; box-shadow: 2px 2px 0 #23201C; cursor: pointer">T</button>
+</header>
+
+<div style="padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column">
+<span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 21px; line-height: 1.1; color: #2F6B5E">các mâm Trung đã đặt</span>
+<h1 style="margin: 0; font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 34px; line-height: 1.1">Đơn của tôi</h1>
+</div>
+
+<div role="group" aria-label="Lọc đơn" style="display: flex; gap: 8px">
+<button type="button" aria-pressed="true" style="height: 44px; padding: 0 14px; border: 2px solid #23201C; border-radius: 999px; background: #23201C; color: #FFFBF2; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer">Tất cả</button>
+<button type="button" aria-pressed="false" style="height: 44px; padding: 0 14px; border: 2px solid #23201C; border-radius: 999px; background: #FFFBF2; color: #23201C; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer">Đang xử lý</button>
+<button type="button" aria-pressed="false" style="height: 44px; padding: 0 14px; border: 2px solid #23201C; border-radius: 999px; background: #FFFBF2; color: #23201C; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer">Hủy &amp; hoàn</button>
+</div>
+
+<sc-if value="{{refundMissing}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #FBE7B5; border: 2px solid #23201C; border-radius: 14px">
+<span style="flex: 1; font-size: 13.5px; line-height: 1.35; color: #4A3A12"><strong style="color: #23201C">Chưa lưu tài khoản nhận hoàn.</strong> Lưu sẵn để lỡ hủy đơn đã trả thì nhận lại tiền nhanh hơn.</span>
+<button type="button" style="flex: none; height: 44px; padding: 0 12px; border: 2px solid #23201C; border-radius: 12px; background: #FFFBF2; color: #23201C; font: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer">Lưu ngay</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 32px 16px; background: #FFFBF2; border: 2.5px dashed #CDBD9C; border-radius: 22px; text-align: center">
+<svg width="110" height="88" viewBox="0 0 80 64" fill="none" stroke="#23201C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M8 30h64c-2 16-14 26-32 26S10 46 8 30Z" fill="#FFFFFF"></path>
+<path d="M10.5 35h59" stroke="#2B5C8A" stroke-width="2.6"></path>
+<path d="M17 43q3.5-4 7 0t7 0t7 0t7 0t7 0t7 0" stroke="#2B5C8A" stroke-width="1.8"></path>
+<path d="M20 22l40 4M22 16l40 4" stroke="#9E2A22" stroke-width="2.6"></path>
+</svg>
+<span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 22px; color: {{accent}}">Bát còn trống trơn,</span>
+<span style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 24px; line-height: 1.1">Đặt mâm đầu tiên thôi!</span>
+<a href="#" style="display: flex; align-items: center; height: 50px; padding: 0 20px; border: 2.5px solid #23201C; border-radius: 14px; background: {{accent}}; color: #FFFBF2; text-decoration: none; font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 17px; box-shadow: 3px 3px 0 #23201C">Xem mâm hôm nay</a>
+</div>
+</sc-if>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 4px 0 0; display: flex; align-items: center; gap: 10px; font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 18px">
+<span>{{g.label}}</span>
+<span aria-hidden="true" style="flex: 1; border-bottom: 2px dashed #CDBD9C"></span>
+</h2>
+<sc-for list="{{g.orders}}" as="o" hint-placeholder-count="2">
+<article style="background: #FFFBF2; border: 2px solid #23201C; border-radius: 18px; box-shadow: 3px 3px 0 #23201C; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 2px dashed #DCCBA8">
+<span style="display: flex; flex-direction: column; line-height: 1.2">
+<span style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 17px; letter-spacing: 0.05em">{{o.code}}</span>
+<span style="font-size: 12.5px; color: #5E5446">{{o.meta}}</span>
+</span>
+<span style="flex: none; padding: 3px 10px; border-radius: 999px; border: 2px solid #23201C; background: {{o.chipBg}}; color: {{o.chipFg}}; font-size: 12.5px; font-weight: 800">{{o.status}}</span>
+</div>
+<div style="padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 14px">
+<sc-for list="{{o.items}}" as="it" hint-placeholder-count="2">
+<span style="display: flex; align-items: baseline; gap: 5px"><span style="font-weight: 600">{{it.name}}</span><span style="font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 19px; line-height: 1; color: #8E2A1F">x{{it.qty}}</span></span>
+</sc-for>
+</div>
+<sc-if value="{{o.hasNote}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 13px; color: #5E5446">Ghi chú: {{o.note}}</span>
+</sc-if>
+<sc-if value="{{o.hasRefund}}" hint-placeholder-val="{{false}}">
+<span style="align-self: flex-start; padding: 4px 10px; border-radius: 10px; border: 2px solid #23201C; background: {{o.refundBg}}; color: {{o.refundFg}}; font-size: 13px; font-weight: 700">{{o.refundLabel}}</span>
+</sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px">
+<span style="font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 20px; color: {{o.totalColor}}">{{o.total}}</span>
+<span style="display: flex; align-items: center; gap: 6px">
+<sc-if value="{{o.canCancel}}" hint-placeholder-val="{{false}}">
+<button type="button" style="height: 44px; padding: 0 8px; border: none; background: transparent; color: #8E2A1F; font: inherit; font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 4px; cursor: pointer">Hủy đơn</button>
+</sc-if>
+<sc-if value="{{o.canReorder}}" hint-placeholder-val="{{false}}">
+<button type="button" style="height: 44px; padding: 0 12px; border: 2px solid #23201C; border-radius: 12px; background: #FFFBF2; color: #23201C; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer">Đặt lại</button>
+</sc-if>
+</span>
+</div>
+<sc-if value="{{o.canPay}}" hint-placeholder-val="{{false}}">
+<a href="#" style="margin-top: 4px; height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 2.5px solid #23201C; border-radius: 14px; background: {{accent}}; color: #FFFBF2; text-decoration: none; font-family: 'Baloo 2', system-ui, sans-serif; font-weight: 800; font-size: 16px; box-shadow: 3px 3px 0 #23201C">
+Thanh toán tiếp · còn {{o.countdown}}
+</a>
+</sc-if>
+</div>
+</article>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#B8322A","options":["#B8322A","#2F6B5E","#8E2A1F","#2B5C8A"]},"empty":{"editor":"boolean","default":false},"refundSaved":{"editor":"boolean","default":true},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#B8322A';
+    const empty = this.props.empty ?? false;
+    const refundSaved = this.props.refundSaved ?? true;
+    const S = {
+      pending:   { status: 'Chờ thanh toán', bg: '#FBE7B5', fg: '#5C3F04' },
+      paid:      { status: 'Đã thanh toán', bg: '#E3EFE6', fg: '#1F4A40' },
+      delivered: { status: 'Đã nhận cơm', bg: '#2F6B5E', fg: '#FFFBF2' },
+      cancelled: { status: 'Đã hủy', bg: '#EFE4D6', fg: '#4A4136' },
+      expired:   { status: 'Hết hạn', bg: '#EFE4D6', fg: '#4A4136' }
+    };
+    const R = { waiting: { bg: '#FBE7B5', fg: '#5C3F04' }, done: { bg: '#E3EFE6', fg: '#1F4A40' } };
+    const mk = (o) => {
+      const s = S[o.kind];
+      const r = o.refund ? R[o.refund.state] : null;
+      const muted = o.kind === 'cancelled' || o.kind === 'expired';
+      return {
+        code: o.code, meta: o.meta, status: s.status, chipBg: s.bg, chipFg: s.fg,
+        items: o.items, note: o.note || '', hasNote: !!o.note,
+        total: o.total, totalColor: muted ? '#5E5446' : accent,
+        hasRefund: !!o.refund, refundLabel: o.refund ? o.refund.label : '',
+        refundBg: r ? r.bg : '#FFFBF2', refundFg: r ? r.fg : '#23201C',
+        canPay: o.kind === 'pending', countdown: o.countdown || '',
+        canCancel: !!o.canCancel, canReorder: !!o.canReorder
+      };
+    };
+    const groups = [
+      { label: 'Hôm nay · 30/11', orders: [
+        { kind: 'pending', code: 'CMH3T8PD', meta: 'Đặt lúc 09:38', items: [{ name: 'Cơm cháy sốt tim cật', qty: 1 }], total: '50.000đ', countdown: '08:12', canCancel: true },
+        { kind: 'paid', code: 'CMA7K2Q9', meta: 'Cơm về 11:45', items: [{ name: 'Thịt rang cháy cạnh', qty: 1 }, { name: 'Gà rang gừng', qty: 2 }], note: '1 suất gà đặt hộ chị Hà', total: '124.000đ', canCancel: true }
+      ]},
+      { label: 'Thứ Sáu · 27/11', orders: [
+        { kind: 'delivered', code: 'CMQ2W7XE', meta: 'Cơm tới lúc 11:52', items: [{ name: 'Cá kho riềng', qty: 1 }], total: '45.000đ', canReorder: true },
+        { kind: 'cancelled', code: 'CMB4R8KZ', meta: 'Bạn hủy lúc 09:20', items: [{ name: 'Nem rán', qty: 1 }], total: '40.000đ', refund: { state: 'done', label: 'Đã hoàn 40.000đ' } }
+      ]}
+    ].map((g) => ({ label: g.label, orders: g.orders.map(mk) }));
+    return {
+      accent: accent,
+      isEmpty: empty,
+      groups: empty ? [] : groups,
+      refundMissing: !refundSaved
+    };
+  }
+}
+</script>
+</body>
+</html>

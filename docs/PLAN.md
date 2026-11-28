@@ -80,8 +80,8 @@ Không đưa chữ "ticketbox" vào tên repo, domain hay tên app (dự án cá
 | Thanh toán | **QR từng đơn** (VietQR), tiền vào **tài khoản ngân hàng riêng**, **SePay** webhook xác nhận tự động |
 | Hạn thanh toán | 15 phút **hoặc** tới 10:00, cái nào tới trước |
 | Hủy | Người dùng hủy **trước 10:00**; nếu đã trả tiền thì nhập tài khoản nhận hoàn, **Baro chuyển khoản hoàn tay**. Admin hủy được bất kỳ lúc nào |
-| Giao nhận | Quán giao **một lần tới văn phòng** (không cần địa chỉ từng người) |
-| Phí | Không phí ship. **Phí dịch vụ cố định mỗi đơn** để bù phí SePay: admin cấu hình trong Cài đặt, mặc định **0đ** (chưa thu). Phí được chụp lại vào đơn lúc đặt. Hủy đơn thì hoàn **toàn bộ** số đã trả, kể cả phí |
+| Giao nhận | Quán giao **một lần tới văn phòng** (không cần địa chỉ từng người). Cơm tới **đúng 12:00**, cố định mỗi ngày (lưu ở `settings.delivery_time`). **Không hiển thị tên quán** trên trang |
+| Phí | Không phí ship. **Phí dịch vụ cố định mỗi đơn** để bù phí SePay: admin cấu hình trong Cài đặt, mặc định **0đ** (chưa thu). Phí được chụp lại vào đơn lúc đặt. **Phí không được hoàn** khi người đặt tự hủy hoặc khi đơn chuyển thiếu rồi hết hạn: chỉ hoàn số đã trả trừ phí (đã trả không quá phí thì không hoàn gì). **Admin hủy** (VD quán báo hết món) thì hoàn **cả phí**. Tiền về muộn, chuyển trùng, chuyển thừa: hoàn đủ số đó (migration 006) |
 | Thông báo | Discord webhook: `#com-trua` (chung) và `#com-admin` (riêng Baro). Không tag người |
 | Hosting | Cloudflare Workers (free), địa chỉ `*.workers.dev`, GitHub private + Workers Builds |
 | Database | Supabase (free, region Singapore) |
@@ -235,7 +235,7 @@ com-trua/
 
 ## 8. Database
 
-**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) `003_service_fee.sql` (phí dịch vụ mỗi đơn), `004_public_menu.sql` (khách chưa đăng nhập xem được mâm; khi đọc `settings` bằng anon phải select đúng các cột công khai) và `005_anon_hardening.sql` (khách chỉ thấy menu từ hôm nay trở đi; bảng tạo mới không tự mở quyền cho anon, cần mở thì grant rõ trong migration). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
+**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) `003_service_fee.sql` (phí dịch vụ mỗi đơn), `004_public_menu.sql` (khách chưa đăng nhập xem được mâm; khi đọc `settings` bằng anon phải select đúng các cột công khai), `005_anon_hardening.sql` (khách chỉ thấy menu từ hôm nay trở đi; bảng tạo mới không tự mở quyền cho anon, cần mở thì grant rõ trong migration) và `006_keep_service_fee.sql` (không hoàn phí dịch vụ khi người đặt tự hủy hoặc chuyển thiếu rồi hết hạn; admin hủy thì hoàn cả phí; phần chuyển thừa chỉ hoàn một lần). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
 
 ### 8.1 Bảng
 
@@ -257,11 +257,11 @@ com-trua/
 | Function | Gọi từ | Việc |
 |---|---|---|
 | `create_order(p_user_id, p_menu_id, p_items, p_note, p_idem)` | `POST /api/orders` | Kiểm tra quán mở / menu mở / giới hạn, giữ suất (atomic), tính tiền món + cộng `service_fee`, sinh mã, đặt hạn trả |
-| `cancel_order(p_user_id, p_order_id)` | `POST /api/orders/:id/cancel` | Chỉ trước giờ chốt; đã trả mà chưa có TK nhận hoàn → `NEED_REFUND_ACCOUNT` |
+| `cancel_order(p_user_id, p_order_id)` | `POST /api/orders/:id/cancel` | Chỉ trước giờ chốt; hoàn số đã trả **trừ phí dịch vụ**; còn tiền phải hoàn mà chưa có TK nhận hoàn → `NEED_REFUND_ACCOUNT` |
 | `admin_cancel_order(p_order_id, p_note)` | `POST /api/admin/orders/:id/cancel` | Hủy bất kỳ lúc nào, sinh refund nếu đã trả |
 | `apply_bank_transaction(p jsonb)` | webhook + cron đối soát | Idempotent theo `id`, khớp mã đơn, xử lý thiếu/thừa/trùng/muộn |
 | `admin_assign_transaction(p_sepay_id, p_order_code)` | `POST /api/admin/transactions/:id/assign` | Gán giao dịch `no_order` vào đơn |
-| `expire_overdue_orders()` | cron | Đơn quá hạn → `expired`, trả suất, hoàn phần đã chuyển thiếu |
+| `expire_overdue_orders()` | cron | Đơn quá hạn → `expired`, trả suất, hoàn phần đã chuyển thiếu **trừ phí dịch vụ** |
 | `close_due_menus()` | cron | Menu tới giờ chốt → `closed`, trả về các menu vừa đóng |
 
 **Mã lỗi RPC** (raise exception): `SHOP_CLOSED`, `MENU_NOT_OPEN`, `INVALID_QTY`, `TOO_MANY_ORDERS`, `HAS_PENDING_ORDER`, `SOLD_OUT:<menu_item_id>`, `NOT_CANCELLABLE`, `NEED_REFUND_ACCOUNT`, `TX_NOT_ASSIGNABLE`, `ORDER_NOT_FOUND`.
@@ -425,7 +425,7 @@ Gửi bằng `fetch(webhookUrl, { method: 'POST', body: JSON.stringify({ content
 |---|---|---|
 | Publish menu | `#com-trua` | `🍱 **Mâm cơm thứ Hai 30/11 đã mở!** Chốt lúc 10:00 nhé cả nhà.` + danh sách `• Tên món — 40.000đ` + `👉 Đặt tại: <APP_URL>` |
 | 09:45 | `#com-trua` | `⏰ Còn 15 phút là chốt mâm! Ai chưa đặt thì nhanh tay nha 👉 <APP_URL>` |
-| Chốt 10:00 | `#com-trua` | `🔒 Đã chốt mâm hôm nay: <X> suất. Cơm về lúc 11:45 nhé!` |
+| Chốt 10:00 | `#com-trua` | `🔒 Đã chốt mâm hôm nay: <X> suất. Cơm về lúc 12:00 nhé!` |
 | Chốt 10:00 | `#com-admin` | Bảng gửi quán: `Cơm rang dưa bò x3`, `Gà rang gừng x2`, ... + tổng suất |
 | Cơm đã tới | `#com-trua` | `🛶 Cơm về tới văn phòng rồi! Ra lấy kẻo nguội nha cả nhà.` |
 | Đơn đã trả | `#com-admin` | `✅ CMA7K2Q9 · Lan Nguyễn · 3 suất · 124.000đ` |
@@ -551,8 +551,8 @@ Routes:
 | `/` | Mâm hôm nay | `NinhBinh`, `NinhBinhMobile` |
 | `/orders/:id/pay` | Thanh toán | `ThanhToan`, `ThanhToanMobile` |
 | `/orders/:id/success` | Thành công | `ThanhCong`, `ThanhCongMobile` |
-| `/my-orders` | Đơn của tôi | (chưa có mockup) |
-| `/admin/menu` · `/admin/orders` · `/admin/settings` | Admin | (chưa có mockup, ưu tiên rõ ràng hơn trang trí) |
+| `/my-orders` | Đơn của tôi | `DonCuaToi`, `DonCuaToiMobile` |
+| `/admin/menu` · `/admin/orders` · `/admin/settings` | Admin | (chưa có mockup; Baro vẽ trước khi code, ưu tiên rõ ràng hơn trang trí) |
 
 Toast và hộp thoại dùng chung: `ThongBao`.
 
@@ -845,9 +845,15 @@ Dữ liệu có email và số tài khoản của đồng nghiệp nên **bắt 
 | # | Câu hỏi | Ai trả lời | Chặn việc? |
 |---|---|---|---|
 | 1 | Ngân hàng nào cho tài khoản nhận tiền? (ảnh hưởng luật nội dung CK, BIN) | Baro | Chặn Phase 6 |
-| 2 | Giờ giao cơm cố định 11:45 hay đổi theo ngày? | Baro | Không |
-| 3 | Tên quán / có hiển thị tên quán trên trang không? | Baro | Không |
-| 4 | Workspace công ty có chặn OAuth app ngoài không? | Baro (test Phase 0) | Chặn Phase 2 |
-| 5 | Có cần màn đăng nhập/Đơn của tôi/Admin dạng mockup trước khi code không? | Baro | Không |
-| 6 | Hủy đơn có hoàn cả phí dịch vụ không? (đang mặc định: hoàn toàn bộ, kể cả phí) | Baro | Không |
-| 7 | Subdomain `comnhaminh` còn trống không? Bị trùng thì chọn tên khác và sửa mục 2.1 + `wrangler.jsonc` | Baro (Phase 0) | Không |
+| 8 | Mockup các trang Admin (`/admin/menu`, `/admin/orders`, `/admin/settings`): Baro vẽ trên canvas rồi đưa vào `docs/design/` | Baro | Chặn Phase 4 và 8 |
+
+**Đã chốt (28/11/2026)**
+
+| # | Câu hỏi | Trả lời |
+|---|---|---|
+| 2 | Giờ giao cơm cố định hay đổi theo ngày? | Cố định **12:00** mỗi ngày (mục 2.2) |
+| 3 | Có hiển thị tên quán trên trang không? | **Không** |
+| 4 | Workspace công ty có chặn OAuth app ngoài không? | Không chặn: đã đăng nhập được bằng mail @ticketbox.vn trên production |
+| 5 | Có cần mockup Đơn của tôi / Admin trước khi code không? | **Có.** Đơn của tôi đã có (`DonCuaToi`, `DonCuaToiMobile`); Admin còn chờ (câu 8) |
+| 6 | Hủy đơn có hoàn cả phí dịch vụ không? | **Không hoàn phí** khi người đặt tự hủy hoặc chuyển thiếu rồi hết hạn; **admin hủy thì hoàn cả phí** (mục 2.2, migration 006) |
+| 7 | Subdomain `comnhaminh` còn trống không? | Dùng được: app đang chạy ở `com-trua.comnhaminh.workers.dev` |
