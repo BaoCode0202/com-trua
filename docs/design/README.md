@@ -18,6 +18,9 @@ Các file `.dc.html` là mockup đã được Baro duyệt. Đây là **tham chi
 | `TrangThaiTai.dc.html` | Skeleton, tạo mã QR, nút đang xử lý, thanh chuyển trang | 1280 × 1620 |
 | `DonCuaToi.dc.html` | Đơn của tôi (danh sách theo ngày, lọc, tài khoản nhận hoàn, tổng tháng) — desktop | 1280 (trang co giãn) |
 | `DonCuaToiMobile.dc.html` | Đơn của tôi — mobile | 390 × 844 |
+| `AdminMenu.dc.html` | Admin · Mâm hôm nay (menu theo ngày, thư viện món, Publish, Chốt sớm) — desktop | 1280 (trang co giãn) |
+| `AdminDonHang.dc.html` | Admin · Đơn hàng (4 tab: Gửi quán, Phát cơm, Cần hoàn tiền, Giao dịch chưa khớp) — desktop | 1280 (trang co giãn) |
+| `AdminCaiDat.dc.html` | Admin · Cài đặt (nhận đơn, giao cơm, tài khoản nhận tiền, phí dịch vụ) — desktop | 1280 (trang co giãn) |
 
 ## Cách đọc định dạng
 
@@ -31,4 +34,4 @@ Các file `.dc.html` là mockup đã được Baro duyệt. Đây là **tham chi
 - Mã QR trong mockup là hình minh họa; app thật dùng ảnh VietQR Quick Link (PLAN mục 11.1).
 - Tên món, giá, "Lan Nguyễn", ngày 30/11, giờ giao 11:45, mã `CMA7K2Q9` đều là **dữ liệu mẫu**. `[NGÂN HÀNG]`, `[SỐ TÀI KHOẢN]`, `[TÊN CHỦ TÀI KHOẢN]` là placeholder lấy từ `settings`.
 
-Màn chưa có mockup (Admin): Baro vẽ trước khi code (PLAN mục 20), theo cùng hệ token và component, ưu tiên rõ ràng, gọn hơn trang người dùng.
+Các màn Admin chỉ có bản desktop: trên mobile, thanh bên chuyển thành thanh điều hướng ở trên, bảng cuộn ngang trong khung. Chỗ mockup chưa vẽ (form thêm/sửa món, trạng thái trống, hộp thoại hủy đơn có ghi chú) dựng theo cùng hệ token và component, ưu tiên rõ ràng, gọn hơn trang người dùng.

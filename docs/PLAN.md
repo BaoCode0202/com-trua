@@ -552,7 +552,7 @@ Routes:
 | `/orders/:id/pay` | Thanh toán | `ThanhToan`, `ThanhToanMobile` |
 | `/orders/:id/success` | Thành công | `ThanhCong`, `ThanhCongMobile` |
 | `/my-orders` | Đơn của tôi | `DonCuaToi`, `DonCuaToiMobile` |
-| `/admin/menu` · `/admin/orders` · `/admin/settings` | Admin | (chưa có mockup; Baro vẽ trước khi code, ưu tiên rõ ràng hơn trang trí) |
+| `/admin/menu` · `/admin/orders` · `/admin/settings` | Admin | `AdminMenu`, `AdminDonHang`, `AdminCaiDat` (chỉ desktop) |
 
 Toast và hộp thoại dùng chung: `ThongBao`.
 
@@ -845,7 +845,6 @@ Dữ liệu có email và số tài khoản của đồng nghiệp nên **bắt 
 | # | Câu hỏi | Ai trả lời | Chặn việc? |
 |---|---|---|---|
 | 1 | Ngân hàng nào cho tài khoản nhận tiền? (ảnh hưởng luật nội dung CK, BIN) | Baro | Chặn Phase 6 |
-| 8 | Mockup các trang Admin (`/admin/menu`, `/admin/orders`, `/admin/settings`): Baro vẽ trên canvas rồi đưa vào `docs/design/` | Baro | Chặn Phase 4 và 8 |
 
 **Đã chốt (28/11/2026)**
 
@@ -854,6 +853,6 @@ Dữ liệu có email và số tài khoản của đồng nghiệp nên **bắt 
 | 2 | Giờ giao cơm cố định hay đổi theo ngày? | Cố định **12:00** mỗi ngày (mục 2.2) |
 | 3 | Có hiển thị tên quán trên trang không? | **Không** |
 | 4 | Workspace công ty có chặn OAuth app ngoài không? | Không chặn: đã đăng nhập được bằng mail @ticketbox.vn trên production |
-| 5 | Có cần mockup Đơn của tôi / Admin trước khi code không? | **Có.** Đơn của tôi đã có (`DonCuaToi`, `DonCuaToiMobile`); Admin còn chờ (câu 8) |
+| 5 | Có cần mockup Đơn của tôi / Admin trước khi code không? | **Có.** Đã có đủ: `DonCuaToi`, `DonCuaToiMobile`, `AdminMenu`, `AdminDonHang`, `AdminCaiDat` |
 | 6 | Hủy đơn có hoàn cả phí dịch vụ không? | **Không hoàn phí** khi người đặt tự hủy hoặc chuyển thiếu rồi hết hạn; **admin hủy thì hoàn cả phí** (mục 2.2, migration 006) |
 | 7 | Subdomain `comnhaminh` còn trống không? | Dùng được: app đang chạy ở `com-trua.comnhaminh.workers.dev` |
