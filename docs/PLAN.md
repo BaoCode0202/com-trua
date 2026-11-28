@@ -715,7 +715,7 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 ### Phase 2 — Database & đăng nhập
 
 - [x] Apply `001_init.sql`, `002_dish_tag.sql`, `003_service_fee.sql`, `004_public_menu.sql`; viết `seed.sql`; chạy `supabase/tests/10_scenarios.sql` trên DB local — tất cả `OK`.
-- [ ] Bật Google provider; **modal/sheet đăng nhập** + `/auth/callback` (mục 9, 15.1) — giao diện tạm, Phase 3 mới làm đẹp; route guard; middleware `auth`, `admin` ở Worker.
+- [x] Bật Google provider; **modal/sheet đăng nhập** + `/auth/callback` (mục 9, 15.1) — giao diện tạm, Phase 3 mới làm đẹp; route guard; middleware `auth`, `admin` ở Worker.
 - [x] Generate type: `supabase gen types typescript` → `src/shared/db.types.ts`.
 
 **Xong khi:** login bằng @ticketbox.vn được, gmail bị chặn; user thường vào `/admin` bị đẩy ra; Worker từ chối request không có token.
