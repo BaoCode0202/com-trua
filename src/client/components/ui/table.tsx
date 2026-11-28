@@ -9,15 +9,31 @@ interface TableProps extends ComponentProps<'table'> {
    * rộng hơn màn hình, nên nó nhận focus để người dùng bàn phím cuộn được bằng phím mũi tên.
    */
   label: string;
+  /**
+   * `framed` (mặc định): bảng tự có khung viền mực, bóng đổ. `bare`: không khung, dùng khi bảng
+   * nằm sẵn trong một thẻ có viền (bảng "Món trong menu" của AdminMenu).
+   */
+  variant?: 'framed' | 'bare';
 }
 
-function Table({ className, label, ...props }: TableProps) {
+const VARIANT_CLASS = {
+  framed: 'rounded-3xl border-2 border-ink bg-paper-raised shadow-md',
+  // Thẻ bọc ngoài thường cắt phần tràn: vẽ vòng focus vào trong để không bị cắt mất.
+  bare: 'focus-visible:-outline-offset-4',
+} as const;
+
+function Table({ className, label, variant = 'framed', ...props }: TableProps) {
   return (
+    // `relative`: phần tử định vị tuyệt đối bên trong (chữ sr-only, ô input ẩn của Switch) phải nằm
+    // trong khung cuộn, nếu không chúng làm cả trang cuộn ngang.
     <div
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="w-full overflow-x-auto rounded-3xl border-2 border-ink bg-paper-raised shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className={cn(
+        'relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        VARIANT_CLASS[variant],
+      )}
     >
       <table className={cn('w-full border-collapse text-left text-[15px]', className)} {...props} />
     </div>

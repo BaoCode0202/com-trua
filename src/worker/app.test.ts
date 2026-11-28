@@ -96,12 +96,12 @@ describe('/api/admin/*', () => {
     expect(await res.json()).toEqual({ error: { code: 'FORBIDDEN' } });
   });
 
-  test('lets an admin through to the router', async () => {
+  test('lets an admin through to the router (404 for an admin route that does not exist)', async () => {
     // Arrange
     const { app } = buildApp();
 
     // Act
-    const res = await app.request('/api/admin/menus/1/publish', {
+    const res = await app.request('/api/admin/does-not-exist', {
       method: 'POST',
       ...bearer('baro-token'),
     });

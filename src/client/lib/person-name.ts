@@ -2,6 +2,23 @@ const WORD_SEPARATORS = /[\s._-]+/;
 const WHITESPACE = /\s+/;
 const EMAIL_DOMAIN = /@.*$/;
 
+// Cùng thứ tự với trigger tạo hồ sơ `handle_new_user` (migration 001).
+const METADATA_NAME_KEYS = ['full_name', 'name'] as const;
+
+/**
+ * Họ tên Google có sẵn trong phiên đăng nhập. Dùng tạm khi chưa đọc được hồ sơ, để chỗ hiện tên
+ * không phải hiện email trước rồi mới đổi. Trả về null khi phiên không có tên.
+ */
+export function getMetadataName(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+): string | null {
+  for (const key of METADATA_NAME_KEYS) {
+    const value = metadata?.[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return null;
+}
+
 /**
  * Tên gọi trong lời chào ("Bảo ơi,"): từ ĐẦU TIÊN của họ tên. Tên Google ở công ty theo kiểu
  * "Tên Họ", VD "Bảo Phạm Gia" → "Bảo" (Baro chốt 28/11/2026, PLAN mục 14.5).

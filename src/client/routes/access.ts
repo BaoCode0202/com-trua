@@ -47,6 +47,21 @@ export function decideCallbackOutcome(
   return session === 'signed-in' ? 'continue' : 'failed';
 }
 
+/**
+ * Màn chờ lúc mở app giữ tới khi biết ai đang dùng: phiên đăng nhập, và nếu đã đăng nhập thì cả
+ * hồ sơ (họ tên, quyền). Nhờ vậy trang không vẽ "Cả nhà ơi", email, thiếu nút admin... rồi mới
+ * nhảy sang dữ liệu thật. Hồ sơ lỗi (`unavailable`) hoặc đợi quá lâu thì thôi không đợi nữa.
+ */
+export function isIdentitySettled(
+  session: SessionStatus,
+  role: RoleStatus,
+  hasWaitedTooLongForRole: boolean,
+): boolean {
+  if (session === 'loading') return false;
+  if (session === 'signed-out') return true;
+  return role !== 'loading' || hasWaitedTooLongForRole;
+}
+
 // Ưu tiên dữ liệu đã có: lần tải lại ngầm bị lỗi không được đẩy admin ra khỏi trang.
 export function roleStatusFrom(profile: ProfileQueryState): RoleStatus {
   if (profile.data) return profile.data.role;

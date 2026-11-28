@@ -235,7 +235,7 @@ com-trua/
 
 ## 8. Database
 
-**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) `003_service_fee.sql` (phí dịch vụ mỗi đơn), `004_public_menu.sql` (khách chưa đăng nhập xem được mâm; khi đọc `settings` bằng anon phải select đúng các cột công khai), `005_anon_hardening.sql` (khách chỉ thấy menu từ hôm nay trở đi; bảng tạo mới không tự mở quyền cho anon, cần mở thì grant rõ trong migration) và `006_keep_service_fee.sql` (không hoàn phí dịch vụ khi người đặt tự hủy hoặc chuyển thiếu rồi hết hạn; admin hủy thì hoàn cả phí; phần chuyển thừa chỉ hoàn một lần). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
+**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) `003_service_fee.sql` (phí dịch vụ mỗi đơn), `004_public_menu.sql` (khách chưa đăng nhập xem được mâm; khi đọc `settings` bằng anon phải select đúng các cột công khai), `005_anon_hardening.sql` (khách chỉ thấy menu từ hôm nay trở đi; bảng tạo mới không tự mở quyền cho anon, cần mở thì grant rõ trong migration) và `006_keep_service_fee.sql` (không hoàn phí dịch vụ khi người đặt tự hủy hoặc chuyển thiếu rồi hết hạn; admin hủy thì hoàn cả phí; phần chuyển thừa chỉ hoàn một lần), `007_admin_menu.sql` (RPC `publish_menu`, `close_menu_early`) và `008_admin_guards.sql` (admin ghi trực tiếp chỉ được các cột trang admin cần; ngày đã qua và menu đã chốt chỉ xem; chỉ xoá được menu nháp; giới hạn của trang Cài đặt bằng CHECK; publish đòi quán đang mở nhận đơn và có món còn bán; trigger chặn tạo đơn cho menu đã chốt). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
 
 ### 8.1 Bảng
 
@@ -263,6 +263,8 @@ com-trua/
 | `admin_assign_transaction(p_sepay_id, p_order_code)` | `POST /api/admin/transactions/:id/assign` | Gán giao dịch `no_order` vào đơn |
 | `expire_overdue_orders()` | cron | Đơn quá hạn → `expired`, trả suất, hoàn phần đã chuyển thiếu **trừ phí dịch vụ** |
 | `close_due_menus()` | cron | Menu tới giờ chốt → `closed`, trả về các menu vừa đóng |
+| `publish_menu(p_menu_id)` | `POST /api/admin/menus/:id/publish` | Chỉ menu nháp, chưa qua giờ chốt, quán đang mở nhận đơn, có ít nhất một món đang bật và còn suất |
+| `close_menu_early(p_menu_id)` | `POST /api/admin/menus/:id/close` | Chỉ menu đang mở: giờ chốt về bây giờ, các đơn đang chờ trong menu đó hết hạn luôn (gọi `expire_overdue_orders()`); trạng thái `closed` và tin Discord vẫn do cron |
 
 **Mã lỗi RPC** (raise exception): `SHOP_CLOSED`, `MENU_NOT_OPEN`, `INVALID_QTY`, `TOO_MANY_ORDERS`, `HAS_PENDING_ORDER`, `SOLD_OUT:<menu_item_id>`, `NOT_CANCELLABLE`, `NEED_REFUND_ACCOUNT`, `TX_NOT_ASSIGNABLE`, `ORDER_NOT_FOUND`.
 
@@ -301,8 +303,8 @@ Quy ước: thành công `{ "data": ... }`; lỗi `{ "error": { "code": "...", "
 | `POST /api/orders` | user | `{ menuId: number, items: [{ menuItemId: number, qty: int ≥1 }] (≥1), note?: string ≤200, idempotencyKey: uuid }` | đơn vừa tạo (hoặc đơn cũ nếu trùng key) |
 | `POST /api/orders/:id/cancel` | user (chủ đơn) | — | đơn sau khi hủy |
 | `POST /api/webhooks/sepay` | HMAC | payload SePay | `{ success: true }` |
-| `POST /api/admin/menus/:id/publish` | admin | — | menu; gửi Discord "mâm đã mở" |
-| `POST /api/admin/menus/:id/close` | admin | — | chốt sớm (`closes_at = now()`), cron sẽ xử lý như chốt thường |
+| `POST /api/admin/menus/:id/publish` | admin | — | menu; gửi Discord "mâm đã mở" (chưa có webhook thì bỏ qua). Lỗi 409: `MENU_NOT_DRAFT`, `MENU_PAST_CUTOFF`, `MENU_SHOP_CLOSED`, `MENU_EMPTY`; 404: `MENU_NOT_FOUND` |
+| `POST /api/admin/menus/:id/close` | admin | — | chốt sớm (`closes_at = now()`, cắt hạn trả tiền của đơn đang chờ), cron sẽ xử lý như chốt thường. Lỗi 409: `MENU_NOT_OPEN` |
 | `POST /api/admin/menus/:id/delivered` | admin | — | đặt `delivered_at`; gửi Discord "cơm tới rồi" |
 | `POST /api/admin/orders/:id/cancel` | admin | `{ note?: string }` | đơn sau khi hủy |
 | `POST /api/admin/transactions/:sepayId/assign` | admin | `{ orderCode: string }` | kết quả khớp |
@@ -605,6 +607,8 @@ Danh sách đơn theo ngày (mới nhất trước): mã, món, tổng, trạng 
 - **Menu ngày**: tick món từ thư viện, sửa giá ngày, số suất (để trống = không giới hạn), bật/tắt, kéo sắp xếp (tuỳ chọn). Nút "Copy menu hôm trước".
 - Nút **Publish** (gọi API → Discord), **Chốt sớm**, hiển thị trạng thái menu và số suất đã giữ.
 - Món đã có đơn: chỉ cho tắt, không cho xoá khỏi menu.
+- Quy tắc Baro duyệt 28/11/2026: Publish chỉ với menu nháp, chưa qua giờ chốt, quán đang mở nhận đơn, có món đang bật và còn suất; đã publish thì không quay lại nháp. Chốt sớm cắt luôn hạn trả tiền của đơn đang chờ. "Copy menu hôm trước" lấy menu gần nhất trước ngày đang xem, chép món, giá, số suất, bật/tắt, bỏ món đã lưu trữ; chỉ khi ngày đó chưa có menu. Ngày đã qua chỉ xem.
+- Bổ sung sau review Phase 4 (quy tắc nằm ở DB, migration 008): ngày đã qua và menu đã chốt không thêm, sửa, bỏ món được (`MENU_READ_ONLY`); chỉ xoá được menu nháp của hôm nay trở đi (nút "Xoá menu nháp", dùng khi lỡ tạo menu sau giờ chốt); menu đã publish không xoá được (`MENU_NOT_DRAFT`). Món đã lưu trữ khôi phục được ở mục "Món đã lưu trữ" cuối thư viện (tên món là duy nhất nên không tạo lại cùng tên được). Bấm Publish hiện hộp xác nhận (Baro chọn 28/11/2026), vì publish không quay lại nháp được.
 
 Mockup `AdminMenu` chưa vẽ form thêm/sửa/lưu trữ món và trạng thái "ngày chưa có menu" (gợi ý "Copy menu hôm trước" hoặc "Tạo menu trống"): dựng theo component có sẵn (Baro đồng ý 28/11/2026). Admin chỉ có mockup desktop; trên mobile thanh bên thành thanh điều hướng ở trên, bảng cuộn ngang.
 
@@ -623,7 +627,7 @@ Bổ sung cho mockup `AdminDonHang` (Baro đồng ý 28/11/2026): thêm cột tr
 
 ### 15.8 Admin · Cài đặt (`/admin/settings`)
 
-Công tắc tổng "Quán mở/nghỉ", giờ chốt, hạn thanh toán, giới hạn suất/đơn, đơn/ngày, nơi giao, giờ giao, tài khoản nhận tiền (chọn ngân hàng → lưu **BIN**, số TK, tên chủ TK), **phí dịch vụ mỗi đơn** (đ, 0 = không thu; kèm dòng "Tháng này đã nhận <N> giao dịch tiền vào" (đếm từ `bank_transactions`) để Baro so với quota gói SePay mà chỉnh phí). Thanh "giao dịch tháng này" so với hạn mức gói SePay Free (50 giao dịch/tháng, hằng số trong code; đổi gói thì sửa hằng số). Đổi `cutoff_time` chỉ áp dụng cho menu tạo sau đó; đổi phí chỉ áp dụng cho đơn tạo sau đó.
+Công tắc tổng "Quán mở/nghỉ", giờ chốt, hạn thanh toán, giới hạn suất/đơn, đơn/ngày, nơi giao, giờ giao, tài khoản nhận tiền (chọn ngân hàng → lưu **BIN**, số TK, tên chủ TK), **phí dịch vụ mỗi đơn** (đ, 0 = không thu; kèm dòng "Tháng này đã nhận <N> giao dịch tiền vào" (đếm từ `bank_transactions`) để Baro so với quota gói SePay mà chỉnh phí). Thanh "giao dịch tháng này" so với hạn mức gói SePay Free (50 giao dịch/tháng, hằng số trong code; đổi gói thì sửa hằng số). Đổi `cutoff_time` chỉ áp dụng cho menu tạo sau đó; đổi phí chỉ áp dụng cho đơn tạo sau đó. Giới hạn (form và CHECK ở DB, migration 008): hạn thanh toán 5–60 phút, tối đa 1–50 suất/đơn, 1–20 đơn/ngày, phí 0–20.000đ, nơi giao ≤ 120 ký tự; tài khoản nhận tiền để trống cả ba ô, hoặc có đủ ngân hàng (BIN 6 số) và số tài khoản (4–20 chữ số).
 
 ### 15.9 Toast & hộp thoại
 
@@ -740,9 +744,10 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 4 — Admin: món & menu ngày
 
-- [ ] `/admin/menu`: thư viện món, menu theo ngày, copy menu hôm trước, bật/tắt, số suất.
-- [ ] API `publish`, `close`; Discord "mâm đã mở".
-- [ ] `/admin/settings`.
+- [x] `/admin/menu`: thư viện món, menu theo ngày, copy menu hôm trước, bật/tắt, số suất.
+- [x] API `publish`, `close` (migration 007, 008).
+- [ ] Discord "mâm đã mở": code đã xong, chưa có webhook nên đang tự bỏ qua. Baro để sau (28/11/2026); cần `DISCORD_WEBHOOK_PUBLIC` (`wrangler secret put`).
+- [x] `/admin/settings`.
 
 **Xong khi:** Baro tạo và publish được menu trong < 3 phút, kênh `#com-trua` nhận tin đúng mẫu.
 
@@ -751,6 +756,7 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 - [ ] Trang `/` đủ các trạng thái (mục 15.2), desktop + mobile, giỏ Zustand; luồng chưa đăng nhập → modal → tự đặt đơn sau khi đăng nhập.
 - [ ] `POST /api/orders` + rate limit + idempotency + ánh xạ lỗi.
 - [ ] Dialog "còn đơn chờ", "món vừa hết".
+- [ ] Ghi chú từ Phase 4: nối `API_LIMITER` cho cả `/api/admin/*` (hiện chưa nối); trang người dùng coi menu là đã chốt khi `closes_at <= now`, vì tới Phase 9 mới có cron đổi `status` sang `closed` (Chốt sớm chỉ dời `closes_at`).
 
 **Xong khi:** đặt được đơn, chuyển sang trang thanh toán; các tình huống lỗi hiển thị đúng mục 10.
 

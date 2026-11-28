@@ -23,6 +23,16 @@ export interface FakeDbOptions {
   /** userId → role trong bảng profiles. Không có trong map coi như chưa có profile. */
   roles?: Record<string, Enums<'user_role'>>;
   profileFailure?: { message: string };
+  /** Kết quả của db.rpc(name, args); trả undefined nghĩa là RPC đó chưa được giả lập. */
+  rpc?: (name: string, args: Record<string, unknown>) => FakeResult | undefined;
+  /** Các dòng trả về cho truy vấn món đang bán của một menu. */
+  menuItems?: { price: number; dishes: { name: string } | null }[];
+  menuItemsFailure?: { message: string };
+}
+
+export interface FakeResult {
+  data: unknown;
+  error: { message: string; code?: string } | null;
 }
 
 export interface RoleQuery {
@@ -55,9 +65,40 @@ export function createFakeDb(options: FakeDbOptions = {}) {
     return { data: role ? { role } : null, error: null };
   });
 
+  const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    const result = options.rpc?.(name, args);
+    if (!result) throw new Error(`RPC chưa được giả lập: ${name}`);
+    return result;
+  });
+
+  // Chuỗi truy vấn món đang bán của một menu: select().eq().eq().order().
+  // Mỗi lần truy vấn ghi lại bộ lọc .eq() vào menuItemQueries để test kiểm tra.
+  const menuItemQueries: Record<string, unknown>[] = [];
+  const selectMenuItems = vi.fn(async () => {
+    if (options.menuItemsFailure) return { data: null, error: options.menuItemsFailure };
+    return { data: options.menuItems ?? [], error: null };
+  });
+
+  function menuItemsQuery() {
+    const filters: Record<string, unknown> = {};
+    const chain = {
+      eq: (column: string, value: unknown) => {
+        filters[column] = value;
+        return chain;
+      },
+      order: () => {
+        menuItemQueries.push({ ...filters });
+        return selectMenuItems();
+      },
+    };
+    return { select: () => chain };
+  }
+
   const db = {
     auth: { getUser },
+    rpc,
     from: (table: string) => {
+      if (table === 'daily_menu_items') return menuItemsQuery();
       if (table !== 'profiles') throw new Error(`Bảng chưa được giả lập: ${table}`);
       return {
         select: (columns: string) => ({
@@ -69,5 +110,5 @@ export function createFakeDb(options: FakeDbOptions = {}) {
     },
   } as unknown as AdminDb;
 
-  return { db, getDb: () => db, getUser, selectRole };
+  return { db, getDb: () => db, getUser, selectRole, rpc, selectMenuItems, menuItemQueries };
 }

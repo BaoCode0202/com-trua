@@ -3,6 +3,7 @@ import {
   decideAdminAccess,
   decideCallbackOutcome,
   decideUserAccess,
+  isIdentitySettled,
   roleStatusFrom,
   type RoleStatus,
 } from './access';
@@ -83,6 +84,35 @@ describe('decideCallbackOutcome (/auth/callback)', () => {
 
   test('just goes home when someone opens the callback page directly', () => {
     expect(decideCallbackOutcome('signed-out', null, false)).toBe('to-home');
+  });
+});
+
+describe('isIdentitySettled (màn chờ lúc mở app)', () => {
+  test.each(EVERY_ROLE_STATUS)(
+    'keeps waiting while the session is still loading, even past the time limit (%s)',
+    (role) => {
+      expect(isIdentitySettled('loading', role, false)).toBe(false);
+      expect(isIdentitySettled('loading', role, true)).toBe(false);
+    },
+  );
+
+  test('does not wait for a profile when nobody is signed in', () => {
+    expect(isIdentitySettled('signed-out', 'loading', false)).toBe(true);
+  });
+
+  test('waits for the profile of a signed-in user, so names do not jump in later', () => {
+    expect(isIdentitySettled('signed-in', 'loading', false)).toBe(false);
+  });
+
+  test.each<RoleStatus>(['user', 'admin', 'unavailable'])(
+    'is settled once the profile has loaded or failed (%s)',
+    (role) => {
+      expect(isIdentitySettled('signed-in', role, false)).toBe(true);
+    },
+  );
+
+  test('stops waiting for a slow profile after the time limit', () => {
+    expect(isIdentitySettled('signed-in', 'loading', true)).toBe(true);
   });
 });
 

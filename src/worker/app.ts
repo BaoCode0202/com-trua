@@ -3,6 +3,7 @@ import { except } from 'hono/combine';
 import { handleError, handleNotFound } from './lib/errors';
 import { requireAdmin } from './middleware/admin';
 import { requireAuth } from './middleware/auth';
+import { createAdminRoutes } from './routes/admin';
 import { healthRoute } from './routes/health';
 import { adminDb, type GetAdminDb } from './services/supabase';
 import type { AppEnv } from './types';
@@ -18,6 +19,7 @@ export function createApp(getDb: GetAdminDb = adminDb) {
   app.use('/admin/*', requireAdmin(getDb));
 
   app.route('/health', healthRoute);
+  app.route('/admin', createAdminRoutes(getDb));
 
   app.notFound(handleNotFound);
   app.onError(handleError);

@@ -540,6 +540,25 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      close_menu_early: {
+        Args: { p_menu_id: number };
+        Returns: {
+          closed_at: string | null;
+          closes_at: string;
+          created_at: string;
+          delivered_at: string | null;
+          id: number;
+          menu_date: string;
+          published_at: string | null;
+          status: Database['public']['Enums']['menu_status'];
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'daily_menus';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       create_order: {
         Args: {
           p_idem: string;
@@ -603,6 +622,25 @@ export type Database = {
       expire_overdue_orders: { Args: Record<PropertyKey, never>; Returns: number };
       gen_order_code: { Args: Record<PropertyKey, never>; Returns: string };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      publish_menu: {
+        Args: { p_menu_id: number };
+        Returns: {
+          closed_at: string | null;
+          closes_at: string;
+          created_at: string;
+          delivered_at: string | null;
+          id: number;
+          menu_date: string;
+          published_at: string | null;
+          status: Database['public']['Enums']['menu_status'];
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'daily_menus';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       queue_refund: {
         Args: {
           p_amount: number;

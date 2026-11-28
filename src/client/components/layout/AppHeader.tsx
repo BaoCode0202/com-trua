@@ -1,8 +1,8 @@
 import { Link, NavLink } from 'react-router';
 import { BrandMark, BrandWordmark } from '@client/components/brand/BrandLogo';
 import { Button } from '@client/components/ui/button';
+import { useAccountName } from '@client/hooks/useAccountName';
 import { useOpenLoginDialog } from '@client/hooks/useOpenLoginDialog';
-import { useProfile } from '@client/hooks/useProfile';
 import { useSession } from '@client/hooks/useSession';
 import { HOME_PATH } from '@client/lib/login-intent';
 import { getInitials } from '@client/lib/person-name';
@@ -42,10 +42,9 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
  */
 export function AppHeader() {
   const { status, session } = useSession();
-  const profile = useProfile(session?.user.id);
   const openLoginDialog = useOpenLoginDialog();
 
-  const accountName = profile.data?.full_name ?? session?.user.email ?? '';
+  const accountName = useAccountName() ?? session?.user.email ?? '';
 
   return (
     <header className="relative border-b-[3px] border-ink bg-paper-raised">

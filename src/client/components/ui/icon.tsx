@@ -19,6 +19,14 @@ const ICON_PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   arrowRight: 'M5 12h14M12 5l7 7-7 7',
   star: 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9Z',
+  // Trang admin (AdminMenu, AdminCaiDat)
+  chevronLeft: 'M15 18l-6-6 6-6',
+  chevronRight: 'M9 18l6-6-6-6',
+  arrowLeft: 'M19 12H5M12 19l-7-7 7-7',
+  tray: 'M3 11h18a9 9 0 0 1-18 0Z',
+  gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
+  pencil: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16ZM13.5 6.5l4 4',
+  archive: 'M3 4h18v5H3ZM5 9v11h14V9M10 13h4',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

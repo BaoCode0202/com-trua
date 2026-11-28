@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { ADMIN_MENU_PATH } from '@client/lib/admin/admin-paths';
 import { AUTH_CALLBACK_PATH, HOME_PATH } from '@client/lib/login-intent';
 import { AuthCallbackPage } from '@client/pages/AuthCallback';
 import { HomePage } from '@client/pages/Home';
@@ -7,10 +8,22 @@ import { RequireAdmin, RequireAuth } from './guards';
 import { RootLayout } from './RootLayout';
 
 // Trang admin tải riêng (lazy): người đặt cơm bình thường không phải tải mã của admin.
-async function loadAdminHome() {
-  const { AdminHomePage } = await import('@client/pages/admin/AdminHome');
-  return { Component: AdminHomePage };
+async function loadAdminLayout() {
+  const { AdminLayout } = await import('@client/components/admin/AdminLayout');
+  return { Component: AdminLayout };
 }
+
+async function loadAdminMenu() {
+  const { AdminMenuPage } = await import('@client/pages/admin/menu/AdminMenuPage');
+  return { Component: AdminMenuPage };
+}
+
+async function loadAdminSettings() {
+  const { AdminSettingsPage } = await import('@client/pages/admin/settings/AdminSettingsPage');
+  return { Component: AdminSettingsPage };
+}
+
+const TO_ADMIN_MENU = <Navigate to={ADMIN_MENU_PATH} replace />;
 
 async function loadKitchenSink() {
   const { KitchenSinkPage } = await import('@client/pages/dev/KitchenSink');
@@ -40,8 +53,16 @@ export const router = createBrowserRouter([
             path: '/admin',
             element: <RequireAdmin />,
             children: [
-              { index: true, lazy: loadAdminHome },
-              { path: '*', lazy: loadAdminHome },
+              {
+                lazy: loadAdminLayout,
+                children: [
+                  { index: true, element: TO_ADMIN_MENU },
+                  { path: 'menu', lazy: loadAdminMenu },
+                  { path: 'settings', lazy: loadAdminSettings },
+                  // Trang chưa có (VD /admin/orders trước Phase 8) về trang menu.
+                  { path: '*', element: TO_ADMIN_MENU },
+                ],
+              },
             ],
           },
         ],

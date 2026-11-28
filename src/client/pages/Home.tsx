@@ -4,6 +4,7 @@ import { TranhTrangAn } from '@client/components/brand/TranhTrangAn';
 import { PageShell } from '@client/components/layout/PageShell';
 import { SignOutButton } from '@client/components/SignOutButton';
 import { buttonVariants } from '@client/components/ui/button-variants';
+import { useAccountName } from '@client/hooks/useAccountName';
 import { useProfile } from '@client/hooks/useProfile';
 import { useSession } from '@client/hooks/useSession';
 import { getGivenName } from '@client/lib/person-name';
@@ -15,11 +16,12 @@ const EVERYONE = 'Cả nhà';
 export function HomePage() {
   const { status, session } = useSession();
   const profile = useProfile(session?.user.id);
+  const accountName = useAccountName();
 
   const isSignedIn = status === 'signed-in';
   const isAdmin = isSignedIn && profile.data?.role === 'admin';
   // Lời chào gọi tên (từ đầu của họ tên, PLAN mục 14.5); chưa có tên thì chào chung "Cả nhà".
-  const greetingName = (isSignedIn && getGivenName(profile.data?.full_name)) || EVERYONE;
+  const greetingName = (isSignedIn && getGivenName(accountName)) || EVERYONE;
 
   return (
     <PageShell>

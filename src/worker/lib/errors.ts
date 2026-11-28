@@ -16,12 +16,40 @@ function codeForStatus(status: number): ErrorCode {
   return CODE_BY_STATUS[status] ?? ERROR_CODES.BAD_REQUEST;
 }
 
+/**
+ * Lỗi nghiệp vụ có mã (VD MENU_EMPTY từ hàm trong database): trả về client nguyên mã để FE hiện
+ * câu tiếng Việt tương ứng. Không phải lỗi hệ thống nên không ghi log lỗi.
+ */
+export class BusinessError extends Error {
+  readonly code: ErrorCode;
+
+  constructor(code: ErrorCode) {
+    super(code);
+    this.name = 'BusinessError';
+    this.code = code;
+  }
+}
+
+// Không tìm thấy thứ được yêu cầu thì 404; còn lại là trạng thái không cho phép làm (409 Conflict).
+const NOT_FOUND_CODES: ReadonlySet<ErrorCode> = new Set([ERROR_CODES.MENU_NOT_FOUND]);
+const NOT_FOUND_STATUS = 404;
+const CONFLICT_STATUS = 409;
+
+function statusForBusinessError(code: ErrorCode) {
+  return NOT_FOUND_CODES.has(code) ? NOT_FOUND_STATUS : CONFLICT_STATUS;
+}
+
 export const handleNotFound: NotFoundHandler = (c) => {
   const body: ApiFailure = { error: { code: ERROR_CODES.NOT_FOUND } };
   return c.json(body, 404);
 };
 
 export const handleError: ErrorHandler = (err, c) => {
+  if (err instanceof BusinessError) {
+    const body: ApiFailure = { error: { code: err.code } };
+    return c.json(body, statusForBusinessError(err.code));
+  }
+
   // HTTPException là lỗi có chủ đích (400, 401...): giữ nguyên status, bọc theo khuôn { error: { code } }.
   if (err instanceof HTTPException) {
     if (err.status >= SERVER_ERROR_MIN_STATUS) console.error(err);

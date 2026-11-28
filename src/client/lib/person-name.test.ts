@@ -1,5 +1,29 @@
 import { describe, expect, test } from 'vitest';
-import { getGivenName, getInitials } from './person-name';
+import { getGivenName, getInitials, getMetadataName } from './person-name';
+
+describe('getMetadataName (họ tên Google trong phiên đăng nhập)', () => {
+  test('prefers full_name, like the trigger that creates the profile', () => {
+    expect(getMetadataName({ full_name: 'Bảo Phạm Gia', name: 'Baro' })).toBe('Bảo Phạm Gia');
+  });
+
+  test('falls back to name when full_name is missing', () => {
+    expect(getMetadataName({ name: 'Lan Nguyễn' })).toBe('Lan Nguyễn');
+  });
+
+  test('trims whitespace around the name', () => {
+    expect(getMetadataName({ full_name: '  Lan Nguyễn ' })).toBe('Lan Nguyễn');
+  });
+
+  test('skips blank or non-text values', () => {
+    expect(getMetadataName({ full_name: '   ', name: 'Lan' })).toBe('Lan');
+    expect(getMetadataName({ full_name: 42, name: null })).toBeNull();
+  });
+
+  test('returns null when the session carries no metadata', () => {
+    expect(getMetadataName(undefined)).toBeNull();
+    expect(getMetadataName({})).toBeNull();
+  });
+});
 
 describe('getGivenName (tên gọi trong lời chào)', () => {
   // Tên Google ở công ty theo kiểu "Tên Họ" (Baro chốt 28/11/2026): lấy từ ĐẦU TIÊN.

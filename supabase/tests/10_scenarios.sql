@@ -147,6 +147,169 @@ select apply_bank_transaction(jsonb_build_object('id',106,'transferAmount',1500,
 select case when (select status from cancel_order('00000000-0000-0000-0000-000000000003', :'g1_id')) = 'cancelled' and (select count(*) from refunds where order_id = :'g1_id') = 0 then 'OK 10f đã trả không quá phí: hủy được, không cần tài khoản nhận hoàn' else 'FAIL 10f' end;
 update settings set service_fee = 0;
 
+-- 11. Publish và Chốt sớm (migration 007). Dùng menu ngày xa để không đụng các mục khác.
+insert into daily_menus (menu_date) values ('2099-01-01'), ('2099-01-02'), ('2099-01-03'), ('2000-01-01');
+select id as p_ok    from daily_menus where menu_date = '2099-01-01' \gset
+select id as p_empty from daily_menus where menu_date = '2099-01-02' \gset
+select id as p_draft from daily_menus where menu_date = '2099-01-03' \gset
+select id as p_past  from daily_menus where menu_date = '2000-01-01' \gset
+insert into daily_menu_items (menu_id, dish_id, price) select :p_ok, id, default_price from dishes where name = 'Cơm gà';
+insert into daily_menu_items (menu_id, dish_id, price, is_available) select :p_empty, id, default_price, false from dishes where name = 'Cơm gà';
+insert into daily_menu_items (menu_id, dish_id, price) select :p_past, id, default_price from dishes where name = 'Cơm gà';
+-- 11a. Menu nháp có món đang bán: publish được (gọi hàm và kiểm tra ở hai câu riêng, vì trong cùng
+--      một câu lệnh, truy vấn con chỉ thấy dữ liệu từ trước khi hàm chạy)
+select status as p11a_status from publish_menu(:p_ok) \gset
+select case when :'p11a_status' = 'published'
+             and (select status = 'published' and published_at is not null from daily_menus where id = :p_ok)
+  then 'OK 11a publish menu nháp' else 'FAIL 11a' end;
+-- 11b. Publish lần nữa: chỉ menu nháp mới publish được
+do $$ begin perform publish_menu((select id from daily_menus where menu_date = '2099-01-01')); raise exception 'FAIL 11b';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_DRAFT' then raise exception 'FAIL 11b: %', sqlerrm; end if; raise notice 'OK 11b: %', sqlerrm; end $$;
+-- 11c. Không có món nào đang bán: không publish
+do $$ begin perform publish_menu((select id from daily_menus where menu_date = '2099-01-02')); raise exception 'FAIL 11c';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_EMPTY' then raise exception 'FAIL 11c: %', sqlerrm; end if; raise notice 'OK 11c: %', sqlerrm; end $$;
+-- 11d. Đã qua giờ chốt: không publish
+do $$ begin perform publish_menu((select id from daily_menus where menu_date = '2000-01-01')); raise exception 'FAIL 11d';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_PAST_CUTOFF' then raise exception 'FAIL 11d: %', sqlerrm; end if; raise notice 'OK 11d: %', sqlerrm; end $$;
+-- 11e. Menu không tồn tại
+do $$ begin perform publish_menu(-1); raise exception 'FAIL 11e';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_FOUND' then raise exception 'FAIL 11e: %', sqlerrm; end if; raise notice 'OK 11e: %', sqlerrm; end $$;
+-- 11f. Chốt sớm: giờ chốt về bây giờ, hạn trả tiền của đơn đang chờ cũng về bây giờ, không đặt thêm được
+select id from create_order('00000000-0000-0000-0000-000000000002', :p_ok,
+  jsonb_build_array(jsonb_build_object('menu_item_id', (select id from daily_menu_items where menu_id = :p_ok), 'qty', 1)), null, 'p11') \gset pf_
+select status as p11f_status from close_menu_early(:p_ok) \gset
+select case when :'p11f_status' = 'published'
+             and (select closes_at <= now() from daily_menus where id = :p_ok)
+             and (select payment_expires_at <= now() and status = 'expired' from orders where id = :'pf_id')
+             and (select taken = 0 from daily_menu_items where menu_id = :p_ok)
+  then 'OK 11f chốt sớm: giờ chốt về bây giờ, đơn đang chờ hết hạn luôn và trả suất' else 'FAIL 11f' end;
+do $$ begin perform create_order('00000000-0000-0000-0000-000000000003', (select id from daily_menus where menu_date = '2099-01-01'),
+  jsonb_build_array(jsonb_build_object('menu_item_id', (select mi.id from daily_menu_items mi join daily_menus m on m.id = mi.menu_id where m.menu_date = '2099-01-01'), 'qty', 1)), null, 'p12');
+  raise exception 'FAIL 11g';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_OPEN' then raise exception 'FAIL 11g: %', sqlerrm; end if; raise notice 'OK 11g sau chốt sớm không đặt được: %', sqlerrm; end $$;
+-- 11h. Chốt sớm lần nữa, hoặc chốt menu nháp: không được
+do $$ begin perform close_menu_early((select id from daily_menus where menu_date = '2099-01-01')); raise exception 'FAIL 11h';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_OPEN' then raise exception 'FAIL 11h: %', sqlerrm; end if; raise notice 'OK 11h chốt lần hai: %', sqlerrm; end $$;
+do $$ begin perform close_menu_early((select id from daily_menus where menu_date = '2099-01-03')); raise exception 'FAIL 11i';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_OPEN' then raise exception 'FAIL 11i: %', sqlerrm; end if; raise notice 'OK 11i chốt menu nháp: %', sqlerrm; end $$;
+-- 11j. Người dùng (kể cả admin) không tự gọi được hai hàm này: chỉ Worker (service_role)
+select case when has_function_privilege('authenticated', 'publish_menu(bigint)', 'execute')
+              or has_function_privilege('anon', 'publish_menu(bigint)', 'execute')
+              or has_function_privilege('authenticated', 'close_menu_early(bigint)', 'execute')
+              or has_function_privilege('anon', 'close_menu_early(bigint)', 'execute')
+  then 'FAIL 11j' else 'OK 11j chỉ service_role gọi được publish_menu, close_menu_early' end;
+-- 11k. Chốt sớm chỉ cắt hạn của đơn đang chờ thuộc đúng menu đó: không đụng menu khác, không đụng đơn đã trả
+insert into daily_menus (menu_date) values ('2099-03-01'), ('2099-03-02');
+insert into daily_menu_items (menu_id, dish_id, price)
+  select m.id, d.id, d.default_price from daily_menus m, dishes d
+   where m.menu_date in ('2099-03-01', '2099-03-02') and d.name = 'Cơm gà';
+update daily_menus set status = 'published', published_at = now() where menu_date in ('2099-03-01', '2099-03-02');
+select id as k_a from daily_menus where menu_date = '2099-03-01' \gset
+select id as k_b from daily_menus where menu_date = '2099-03-02' \gset
+select id, code, total from create_order('00000000-0000-0000-0000-000000000001', :k_a,
+  jsonb_build_array(jsonb_build_object('menu_item_id', (select id from daily_menu_items where menu_id = :k_a), 'qty', 1)), null, 'k11a') \gset ka_
+select apply_bank_transaction(jsonb_build_object('id', 1101, 'transferAmount', :ka_total, 'content', :'ka_code')) as k_paid;
+select id from create_order('00000000-0000-0000-0000-000000000003', :k_b,
+  jsonb_build_array(jsonb_build_object('menu_item_id', (select id from daily_menu_items where menu_id = :k_b), 'qty', 1)), null, 'k11b') \gset kb_
+select payment_expires_at as ka_expiry_before from orders where id = :'ka_id' \gset
+select status as k11k_status from close_menu_early(:k_a) \gset
+select case when (select payment_expires_at > now() from orders where id = :'kb_id')
+             and (select payment_expires_at = :'ka_expiry_before'::timestamptz and status = 'paid' from orders where id = :'ka_id')
+  then 'OK 11k chốt sớm không đụng đơn của menu khác và đơn đã trả' else 'FAIL 11k' end;
+
+-- 12. Admin ghi trực tiếp (supabase-js) chỉ được đúng các cột cần cho trang admin (migration 008)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+do $$ begin update daily_menus set status = 'published' where menu_date = '2099-01-03'; raise exception 'FAIL 12a';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12a admin không tự đổi trạng thái menu (phải qua Worker): %', sqlerrm; end $$;
+do $$ begin update daily_menus set closes_at = now() + interval '30 days' where menu_date = '2099-01-03'; raise exception 'FAIL 12b';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12b admin không tự dời giờ chốt: %', sqlerrm; end $$;
+do $$ begin insert into daily_menus (menu_date, status) values ('2099-04-01', 'published'); raise exception 'FAIL 12c';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12c admin không tạo được menu đã publish sẵn: %', sqlerrm; end $$;
+insert into daily_menus (menu_date) values ('2099-04-02');
+select case when (select status = 'draft' and closes_at is not null from daily_menus where menu_date = '2099-04-02')
+  then 'OK 12d admin tạo được menu nháp, giờ chốt do trigger tính' else 'FAIL 12d' end;
+do $$ begin update daily_menu_items set taken = 0; raise exception 'FAIL 12e';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12e admin không sửa được số suất đang giữ: %', sqlerrm; end $$;
+update daily_menu_items set price = 41000, quota = 9, is_available = true, sort = 2 where menu_id = :k_b;
+select case when (select price = 41000 and quota = 9 from daily_menu_items where menu_id = :k_b)
+  then 'OK 12f admin sửa được giá, số suất, bật/tắt, thứ tự' else 'FAIL 12f' end;
+insert into daily_menu_items (menu_id, dish_id, price, quota, is_available, sort)
+  select (select id from daily_menus where menu_date = '2099-04-02'), id, default_price, null, true, 1 from dishes where name = 'Cơm gà';
+do $$ begin insert into daily_menu_items (menu_id, dish_id, price, taken)
+  select (select id from daily_menus where menu_date = '2099-04-02'), id, default_price, 5 from dishes where name = 'Cá kho'; raise exception 'FAIL 12g';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12g admin không thêm món kèm số suất đã giữ: %', sqlerrm; end $$;
+do $$ begin delete from settings; raise exception 'FAIL 12h';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12h admin không xoá được dòng cài đặt: %', sqlerrm; end $$;
+do $$ begin insert into settings default values; raise exception 'FAIL 12i';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12i admin không thêm dòng cài đặt thứ hai: %', sqlerrm; end $$;
+do $$ begin delete from dishes where name = 'Món hôm qua'; raise exception 'FAIL 12j';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 12j admin không xoá món (lưu trữ thay vì xoá): %', sqlerrm; end $$;
+update settings set service_fee = 0;
+select 'OK 12k admin vẫn sửa được cài đặt' where (select service_fee from settings) = 0;
+-- 12o–12r. Ngày đã qua chỉ xem: không sửa, thêm món; không tạo, xoá menu của ngày cũ
+do $$ begin update daily_menu_items set price = 1000 where menu_id = (select id from daily_menus where menu_date = '2000-01-01'); raise exception 'FAIL 12o';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_READ_ONLY' then raise exception 'FAIL 12o: %', sqlerrm; end if; raise notice 'OK 12o không sửa món của ngày đã qua: %', sqlerrm; end $$;
+do $$ begin insert into daily_menu_items (menu_id, dish_id, price, quota, is_available, sort)
+  select (select id from daily_menus where menu_date = '2000-01-01'), id, default_price, null, true, 9 from dishes where name = 'Cá kho'; raise exception 'FAIL 12p';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_READ_ONLY' then raise exception 'FAIL 12p: %', sqlerrm; end if; raise notice 'OK 12p không thêm món vào ngày đã qua: %', sqlerrm; end $$;
+do $$ begin insert into daily_menus (menu_date) values ('2000-02-01'); raise exception 'FAIL 12q';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_READ_ONLY' then raise exception 'FAIL 12q: %', sqlerrm; end if; raise notice 'OK 12q không tạo menu cho ngày đã qua: %', sqlerrm; end $$;
+do $$ begin delete from daily_menus where menu_date = '2000-01-01'; raise exception 'FAIL 12r';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_READ_ONLY' then raise exception 'FAIL 12r: %', sqlerrm; end if; raise notice 'OK 12r không xoá menu nháp của ngày đã qua: %', sqlerrm; end $$;
+-- 12s. Menu đã chốt (Chốt sớm ở 11f) chỉ xem
+do $$ begin update daily_menu_items set is_available = false where menu_id = (select id from daily_menus where menu_date = '2099-01-01'); raise exception 'FAIL 12s';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_READ_ONLY' then raise exception 'FAIL 12s: %', sqlerrm; end if; raise notice 'OK 12s không sửa món của menu đã chốt: %', sqlerrm; end $$;
+-- 12t. Chỉ xoá được menu nháp: không "bỏ publish" bằng cách xoá rồi tạo lại
+do $$ begin delete from daily_menus where menu_date = '2099-03-02'; raise exception 'FAIL 12t';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_DRAFT' then raise exception 'FAIL 12t: %', sqlerrm; end if; raise notice 'OK 12t không xoá được menu đã publish: %', sqlerrm; end $$;
+-- 12u. Xoá được menu nháp của ngày tới, các món của nó đi theo
+insert into daily_menus (menu_date) values ('2099-05-01');
+select id as u_menu from daily_menus where menu_date = '2099-05-01' \gset
+insert into daily_menu_items (menu_id, dish_id, price, quota, is_available, sort)
+  select :u_menu, id, default_price, null, true, 1 from dishes where name = 'Cơm gà';
+delete from daily_menus where id = :u_menu;
+select case when not exists (select 1 from daily_menus where id = :u_menu)
+             and not exists (select 1 from daily_menu_items where menu_id = :u_menu)
+  then 'OK 12u xoá được menu nháp, món đi theo' else 'FAIL 12u' end;
+-- 12v. Giới hạn của trang Cài đặt nằm ở DB
+do $$ begin update settings set payment_window = '2 minutes'; raise exception 'FAIL 12v';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%settings_payment_window_range%' then raise exception 'FAIL 12v: %', sqlerrm; end if; raise notice 'OK 12v hạn trả tiền ngoài 5–60 phút bị chặn'; end $$;
+do $$ begin update settings set service_fee = 30000; raise exception 'FAIL 12w';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%settings_service_fee_range%' then raise exception 'FAIL 12w: %', sqlerrm; end if; raise notice 'OK 12w phí quá 20.000đ bị chặn'; end $$;
+do $$ begin update settings set bank_code = '', bank_account_no = '0123456789'; raise exception 'FAIL 12x';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%settings_bank_complete%' then raise exception 'FAIL 12x: %', sqlerrm; end if; raise notice 'OK 12x số tài khoản mà thiếu ngân hàng bị chặn'; end $$;
+do $$ begin update settings set bank_code = 'MB', bank_account_no = '0123456789'; raise exception 'FAIL 12y';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%settings_bank_code_format%' then raise exception 'FAIL 12y: %', sqlerrm; end if; raise notice 'OK 12y mã ngân hàng phải là BIN 6 số'; end $$;
+reset role;
+-- 12l. Publish từ chối khi quán đang tắt nhận đơn, và khi món duy nhất đã hết suất
+select id as q_menu from daily_menus where menu_date = '2099-04-02' \gset
+update settings set is_open = false;
+do $$ begin perform publish_menu((select id from daily_menus where menu_date = '2099-04-02')); raise exception 'FAIL 12l';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_SHOP_CLOSED' then raise exception 'FAIL 12l: %', sqlerrm; end if; raise notice 'OK 12l quán đang tắt nhận đơn thì không publish: %', sqlerrm; end $$;
+update settings set is_open = true;
+update daily_menu_items set quota = 0 where menu_id = :q_menu;
+do $$ begin perform publish_menu((select id from daily_menus where menu_date = '2099-04-02')); raise exception 'FAIL 12m';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_EMPTY' then raise exception 'FAIL 12m: %', sqlerrm; end if; raise notice 'OK 12m món hết suất không tính là đang bán: %', sqlerrm; end $$;
+-- 12n. Đặt đơn vào menu đã chốt bị chặn ngay cả khi đi thẳng vào bảng orders (trigger chặn đua với Chốt sớm)
+do $$ begin insert into orders (code, user_id, menu_id, idempotency_key, payment_expires_at)
+  values ('CMTEST99', '00000000-0000-0000-0000-000000000002', (select id from daily_menus where menu_date = '2099-03-01'), 'race', now() + interval '15 minutes');
+  raise exception 'FAIL 12n';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_OPEN' then raise exception 'FAIL 12n: %', sqlerrm; end if; raise notice 'OK 12n không tạo được đơn cho menu đã chốt: %', sqlerrm; end $$;
+-- 12z. Đua với Chốt sớm: giao dịch đặt đơn bắt đầu TRƯỚC khi giờ chốt bị dời về "bây giờ" vẫn bị
+--      chặn (trigger so với giờ thật clock_timestamp(), không so với now() = giờ bắt đầu giao dịch)
+do $$ declare v_menu bigint; begin
+  insert into daily_menus (menu_date, status, published_at) values ('2099-06-01', 'published', now()) returning id into v_menu;
+  perform pg_sleep(0.05);
+  update daily_menus set closes_at = clock_timestamp() where id = v_menu;  -- sau now() của giao dịch này
+  begin
+    insert into orders (code, user_id, menu_id, idempotency_key, payment_expires_at)
+      values ('CMRACE01', '00000000-0000-0000-0000-000000000002', v_menu, 'race-2', now() + interval '15 minutes');
+    raise exception 'FAIL 12z';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_OPEN' then raise exception 'FAIL 12z: %', sqlerrm; end if;
+    raise notice 'OK 12z đặt đơn đua với Chốt sớm vẫn bị chặn: %', sqlerrm; end;
+end $$;
+
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';
 select id, status from close_due_menus();
