@@ -10,6 +10,16 @@ export function Input({ className, type = 'text', ...props }: ComponentProps<'in
   return <input type={type} className={cn(FIELD_CLASS, className)} {...props} />;
 }
 
+/** Ô nhập nhiều dòng (ghi chú lý do ở trang admin), cùng dáng với <Input>. */
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      className={cn(FIELD_CLASS, 'h-auto min-h-[88px] resize-y py-2.5 leading-normal', className)}
+      {...props}
+    />
+  );
+}
+
 /** Ô chọn dùng <select> gốc của trình duyệt, cùng dáng với <Input>. */
 export function Select({ className, ...props }: ComponentProps<'select'>) {
   return <select className={cn(FIELD_CLASS, 'cursor-pointer', className)} {...props} />;

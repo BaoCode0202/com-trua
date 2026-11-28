@@ -5,6 +5,7 @@ export type Database = {
     Tables: {
       bank_transactions: {
         Row: {
+          admin_note: string | null;
           amount: number;
           code: string | null;
           content: string | null;
@@ -18,6 +19,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          admin_note?: string | null;
           amount: number;
           code?: string | null;
           content?: string | null;
@@ -30,6 +32,7 @@ export type Database = {
           transaction_date?: string | null;
         };
         Update: {
+          admin_note?: string | null;
           amount?: number;
           code?: string | null;
           content?: string | null;
@@ -619,9 +622,75 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      expire_order: { Args: { p_order_id: string }; Returns: undefined };
       expire_overdue_orders: { Args: Record<PropertyKey, never>; Returns: number };
       gen_order_code: { Args: Record<PropertyKey, never>; Returns: string };
+      ignore_unmatched_transaction: {
+        Args: { p_note: string; p_sepay_id: number };
+        Returns: {
+          admin_note: string | null;
+          amount: number;
+          code: string | null;
+          content: string | null;
+          created_at: string;
+          match_status: string;
+          order_id: string | null;
+          raw: NonNullable<Json>;
+          reference_code: string | null;
+          sepay_id: number;
+          transaction_date: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'bank_transactions';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      mark_menu_delivered: {
+        Args: { p_menu_id: number };
+        Returns: {
+          closed_at: string | null;
+          closes_at: string;
+          created_at: string;
+          delivered_at: string | null;
+          id: number;
+          menu_date: string;
+          published_at: string | null;
+          status: Database['public']['Enums']['menu_status'];
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'daily_menus';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      mark_refund_done: {
+        Args: { p_refund_id: number };
+        Returns: {
+          amount: number;
+          bank_transaction_id: number | null;
+          created_at: string;
+          done_at: string | null;
+          id: number;
+          note: string | null;
+          order_id: string | null;
+          reason: Database['public']['Enums']['refund_reason'];
+          status: Database['public']['Enums']['refund_status'];
+          to_account_name: string | null;
+          to_account_no: string | null;
+          to_bank_code: string | null;
+          user_id: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'refunds';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       publish_menu: {
         Args: { p_menu_id: number };
         Returns: {
@@ -651,6 +720,36 @@ export type Database = {
           p_user_id: string;
         };
         Returns: undefined;
+      };
+      refund_unmatched_transaction: {
+        Args: {
+          p_account_name: string;
+          p_account_no: string;
+          p_bank_code: string;
+          p_note: string;
+          p_sepay_id: number;
+        };
+        Returns: {
+          amount: number;
+          bank_transaction_id: number | null;
+          created_at: string;
+          done_at: string | null;
+          id: number;
+          note: string | null;
+          order_id: string | null;
+          reason: Database['public']['Enums']['refund_reason'];
+          status: Database['public']['Enums']['refund_status'];
+          to_account_name: string | null;
+          to_account_no: string | null;
+          to_bank_code: string | null;
+          user_id: string | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'refunds';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       refundable_on_cancel: {
         Args: {

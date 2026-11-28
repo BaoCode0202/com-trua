@@ -1,5 +1,5 @@
 import { maskAccountNo } from '@shared/bank-account';
-import { findBankByBin } from '@shared/banks';
+import { bankShortName } from '@shared/banks';
 import { formatVnd } from '@shared/money';
 import type { RefundAccount } from '@shared/refund-account';
 import { formatVnClock, vnDateOf } from '@shared/time';
@@ -94,7 +94,7 @@ export interface RefundAccountView {
 
 export function refundAccountView(account: RefundAccount): RefundAccountView {
   return {
-    bankName: findBankByBin(account.bankBin)?.shortName ?? account.bankBin,
+    bankName: bankShortName(account.bankBin),
     maskedNo: maskAccountNo(account.accountNo),
     accountName: account.accountName,
   };

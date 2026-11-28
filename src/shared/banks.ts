@@ -158,3 +158,8 @@ export const BANKS: readonly Bank[] = [
 export function findBankByBin(bin: string): Bank | undefined {
   return BANKS.find((bank) => bank.bin === bin);
 }
+
+/** Tên ngắn để hiện ("Vietcombank"); BIN không có trong danh sách thì hiện chính BIN đó. */
+export function bankShortName(bin: string): string {
+  return findBankByBin(bin)?.shortName ?? bin;
+}

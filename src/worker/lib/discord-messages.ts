@@ -95,3 +95,8 @@ export function buildPaymentMessage(input: PaymentMessageInput): string {
     `👉 ${input.appUrl}/admin/orders`,
   ].join('\n');
 }
+
+/** Tin `#com-trua` khi admin bấm "Cơm đã tới" (PLAN mục 13). */
+export function buildDeliveredMessage(): string {
+  return '🛶 Cơm về tới văn phòng rồi! Ra lấy kẻo nguội nha cả nhà.';
+}

@@ -1,22 +1,17 @@
 import type { AdminMenuDto } from '@shared/admin-api';
 import type { Tables } from '@shared/db.types';
-import { errorCodeFromRpcMessage } from '@shared/errors';
-import { buildMenuPublishedMessage } from '../lib/discord-messages';
-import { BusinessError } from '../lib/errors';
+import { buildDeliveredMessage, buildMenuPublishedMessage } from '../lib/discord-messages';
+import { throwRpcFailure } from '../lib/rpc-error';
 import { postToDiscord } from './discord';
 import type { AdminDb } from './supabase';
 
 type MenuRow = Tables<'daily_menus'>;
-type MenuRpc = 'publish_menu' | 'close_menu_early';
+type MenuRpc = 'publish_menu' | 'close_menu_early' | 'mark_menu_delivered';
 
-/** Gọi hàm Publish/Chốt sớm trong database (migration 007). Lỗi nghiệp vụ thành BusinessError. */
+/** Gọi hàm Publish/Chốt sớm/Cơm đã tới trong database (007, 012). Lỗi nghiệp vụ thành BusinessError. */
 export async function runMenuRpc(db: AdminDb, fn: MenuRpc, menuId: number): Promise<MenuRow> {
   const { data, error } = await db.rpc(fn, { p_menu_id: menuId });
-  if (error) {
-    const code = errorCodeFromRpcMessage(error.message);
-    if (code) throw new BusinessError(code);
-    throw new Error(`Gọi ${fn} không được: ${error.message}`);
-  }
+  if (error) throwRpcFailure(fn, error);
   return data as MenuRow;
 }
 
@@ -63,5 +58,14 @@ export async function announceMenuPublished(db: AdminDb, env: Env, menu: MenuRow
     await postToDiscord(env.DISCORD_WEBHOOK_PUBLIC, content);
   } catch (error) {
     console.warn('Không báo được menu mới lên Discord:', error);
+  }
+}
+
+/** Báo `#com-trua` cơm đã tới (PLAN mục 13). Chạy nền; lỗi chỉ ghi cảnh báo, chưa có webhook thì bỏ qua. */
+export async function announceDelivered(env: Env): Promise<void> {
+  try {
+    await postToDiscord(env.DISCORD_WEBHOOK_PUBLIC, buildDeliveredMessage());
+  } catch (error) {
+    console.warn('Không gửi được tin cơm đã tới:', error instanceof Error ? error.name : error);
   }
 }

@@ -1,24 +1,9 @@
 import type { Tables } from '@shared/db.types';
-import { parseRpcError } from '@shared/errors';
 import type { CreateOrderBody, OrderDto } from '@shared/order-api';
-import { BusinessError } from '../lib/errors';
+import { throwRpcFailure } from '../lib/rpc-error';
 import type { AdminDb } from './supabase';
 
 type OrderRow = Tables<'orders'>;
-
-interface RpcFailure {
-  message: string;
-}
-
-/** Lỗi nghiệp vụ của hàm trong database thành BusinessError (kèm món hết suất nếu có). */
-function throwRpcFailure(fn: string, error: RpcFailure): never {
-  const parsed = parseRpcError(error.message);
-  if (parsed) {
-    const details = parsed.menuItemId === undefined ? undefined : { menuItemId: parsed.menuItemId };
-    throw new BusinessError(parsed.code, details);
-  }
-  throw new Error(`Gọi ${fn} không được: ${error.message}`);
-}
 
 export function toOrderDto(order: OrderRow): OrderDto {
   return {

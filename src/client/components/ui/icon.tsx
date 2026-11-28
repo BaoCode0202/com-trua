@@ -30,9 +30,11 @@ const ICON_PATHS = {
   gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1',
   pencil: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16ZM13.5 6.5l4 4',
   archive: 'M3 4h18v5H3ZM5 9v11h14V9M10 13h4',
-  // Đơn của tôi (DonCuaToi): ngân hàng ở "Tài khoản nhận hoàn", phiếu đơn ở header mobile.
+  // Đơn của tôi (DonCuaToi): ngân hàng ở "Tài khoản nhận hoàn". Phiếu đơn lấy từ mục "Đơn hàng"
+  // của AdminDonHang, dùng cả ở header mobile.
   bank: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
-  receipt: 'M5 3h14v18l-2.5-1.5L14 21l-2-1.5-2 1.5-2.5-1.5L5 21ZM9 8h6M9 12h6M9 16h3',
+  receipt:
+    'M5 2v20l2.3-1.5L9.7 22l2.3-1.5 2.3 1.5 2.4-1.5L19 22V2l-2.3 1.5L14.3 2 12 3.5 9.7 2 7.3 3.5Z',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

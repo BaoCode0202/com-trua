@@ -27,6 +27,15 @@ export const ERROR_CODES = {
   NEED_REFUND_ACCOUNT: 'NEED_REFUND_ACCOUNT',
   /** Worker: gọi API quá nhanh (Workers Rate Limiting). */
   RATE_LIMITED: 'RATE_LIMITED',
+  // Admin vận hành (migration 001, 012).
+  TX_NOT_ASSIGNABLE: 'TX_NOT_ASSIGNABLE',
+  ORDER_NOT_FOUND: 'ORDER_NOT_FOUND',
+  REFUND_NOT_FOUND: 'REFUND_NOT_FOUND',
+  REFUND_ALREADY_DONE: 'REFUND_ALREADY_DONE',
+  MENU_NOT_TODAY: 'MENU_NOT_TODAY',
+  MENU_NOT_CLOSED: 'MENU_NOT_CLOSED',
+  MENU_ALREADY_DELIVERED: 'MENU_ALREADY_DELIVERED',
+  NOTE_REQUIRED: 'NOTE_REQUIRED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -47,6 +56,14 @@ const RPC_ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   ERROR_CODES.HAS_PENDING_ORDER,
   ERROR_CODES.NOT_CANCELLABLE,
   ERROR_CODES.NEED_REFUND_ACCOUNT,
+  ERROR_CODES.TX_NOT_ASSIGNABLE,
+  ERROR_CODES.ORDER_NOT_FOUND,
+  ERROR_CODES.REFUND_NOT_FOUND,
+  ERROR_CODES.REFUND_ALREADY_DONE,
+  ERROR_CODES.MENU_NOT_TODAY,
+  ERROR_CODES.MENU_NOT_CLOSED,
+  ERROR_CODES.MENU_ALREADY_DELIVERED,
+  ERROR_CODES.NOTE_REQUIRED,
 ]);
 
 const SOLD_OUT_MESSAGE = /^SOLD_OUT:([1-9]\d{0,15})$/;
@@ -114,6 +131,15 @@ const MESSAGES: Readonly<Partial<Record<string, string>>> = {
   [ERROR_CODES.NEED_REFUND_ACCOUNT]:
     'Đơn này đã có tiền chuyển vào, cần tài khoản nhận hoàn tiền rồi mới hủy được.',
   [ERROR_CODES.RATE_LIMITED]: 'Từ từ thôi, thử lại sau ít giây nhé.',
+  [ERROR_CODES.TX_NOT_ASSIGNABLE]:
+    'Giao dịch này đã được xử lý rồi (đã gán, đã tạo yêu cầu hoàn hoặc đã bỏ qua). Bạn tải lại trang nhé.',
+  [ERROR_CODES.ORDER_NOT_FOUND]: 'Không có đơn nào mang mã này. Bạn xem lại mã đơn nhé.',
+  [ERROR_CODES.REFUND_NOT_FOUND]: 'Không tìm thấy dòng hoàn tiền này, bạn tải lại trang nhé.',
+  [ERROR_CODES.REFUND_ALREADY_DONE]: 'Dòng này đã được đánh dấu là đã hoàn rồi.',
+  [ERROR_CODES.MENU_NOT_TODAY]: 'Chỉ báo cơm tới cho mâm hôm nay thôi nhé.',
+  [ERROR_CODES.MENU_NOT_CLOSED]: 'Mâm chưa chốt nên chưa báo cơm tới được.',
+  [ERROR_CODES.MENU_ALREADY_DELIVERED]: 'Đã báo cơm tới cho mâm này rồi.',
+  [ERROR_CODES.NOTE_REQUIRED]: 'Ghi lý do rồi mới bỏ qua được nhé.',
 };
 
 /** Câu tiếng Việt cho một mã lỗi; mã lạ thì trả câu chung. */

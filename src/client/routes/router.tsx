@@ -23,6 +23,11 @@ async function loadAdminMenu() {
   return { Component: AdminMenuPage };
 }
 
+async function loadAdminOrders() {
+  const { AdminOrdersPage } = await import('@client/pages/admin/orders/AdminOrdersPage');
+  return { Component: AdminOrdersPage };
+}
+
 async function loadAdminSettings() {
   const { AdminSettingsPage } = await import('@client/pages/admin/settings/AdminSettingsPage');
   return { Component: AdminSettingsPage };
@@ -82,8 +87,9 @@ export const router = createBrowserRouter([
                 children: [
                   { index: true, element: TO_ADMIN_MENU },
                   { path: 'menu', lazy: loadAdminMenu },
+                  { path: 'orders', lazy: loadAdminOrders },
                   { path: 'settings', lazy: loadAdminSettings },
-                  // Trang chưa có (VD /admin/orders trước Phase 8) về trang menu.
+                  // Đường dẫn admin lạ thì về trang menu.
                   { path: '*', element: TO_ADMIN_MENU },
                 ],
               },

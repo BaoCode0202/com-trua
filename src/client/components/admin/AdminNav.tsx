@@ -1,6 +1,11 @@
 import { Link, NavLink } from 'react-router';
 import { Icon, type IconName } from '@client/components/ui/icon';
-import { ADMIN_MENU_PATH, ADMIN_SETTINGS_PATH } from '@client/lib/admin/admin-paths';
+import { useBacklogCount } from '@client/hooks/admin/useAdminOrders';
+import {
+  ADMIN_MENU_PATH,
+  ADMIN_ORDERS_PATH,
+  ADMIN_SETTINGS_PATH,
+} from '@client/lib/admin/admin-paths';
 import { HOME_PATH } from '@client/lib/login-intent';
 import { cn } from '@client/lib/utils';
 
@@ -8,13 +13,27 @@ interface NavItem {
   to: string;
   label: string;
   icon: IconName;
+  /** Hiện số việc còn tồn (cần hoàn + giao dịch chưa khớp) cạnh mục này. */
+  hasBacklog?: boolean;
 }
 
-// "Đơn hàng" (kèm số việc còn tồn) thêm vào đây ở Phase 8.
 const NAV_ITEMS: readonly NavItem[] = [
   { to: ADMIN_MENU_PATH, label: 'Mâm hôm nay', icon: 'tray' },
+  { to: ADMIN_ORDERS_PATH, label: 'Đơn hàng', icon: 'receipt', hasBacklog: true },
   { to: ADMIN_SETTINGS_PATH, label: 'Cài đặt', icon: 'gear' },
 ];
+
+/** Huy hiệu son cạnh "Đơn hàng"; chưa biết số hoặc không còn việc thì không hiện. */
+function BacklogBadge() {
+  const count = useBacklogCount().data;
+  if (!count) return null;
+  return (
+    <span className="ml-auto rounded-full bg-son px-2 text-xs leading-5 font-extrabold text-paper-raised">
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">, {count} việc còn tồn</span>
+    </span>
+  );
+}
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return cn(
@@ -61,12 +80,13 @@ export function AdminNav() {
           Về trang đặt cơm
         </Link>
       </div>
-      <ul className="m-0 flex list-none gap-1.5 p-0 lg:flex-col">
+      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 lg:flex-col lg:flex-nowrap">
         {NAV_ITEMS.map((item) => (
           <li key={item.to}>
             <NavLink to={item.to} className={navLinkClass}>
               <Icon name={item.icon} strokeWidth={2} className="size-[18px]" />
               {item.label}
+              {item.hasBacklog && <BacklogBadge />}
             </NavLink>
           </li>
         ))}

@@ -34,7 +34,11 @@ export class BusinessError extends Error {
 }
 
 // Không tìm thấy thứ được yêu cầu thì 404; còn lại là trạng thái không cho phép làm (409 Conflict).
-const NOT_FOUND_CODES: ReadonlySet<ErrorCode> = new Set([ERROR_CODES.MENU_NOT_FOUND]);
+const NOT_FOUND_CODES: ReadonlySet<ErrorCode> = new Set([
+  ERROR_CODES.MENU_NOT_FOUND,
+  ERROR_CODES.ORDER_NOT_FOUND,
+  ERROR_CODES.REFUND_NOT_FOUND,
+]);
 const NOT_FOUND_STATUS = 404;
 const CONFLICT_STATUS = 409;
 

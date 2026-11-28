@@ -31,6 +31,8 @@ interface ConfirmDialogProps {
   returnFocusRef: RefObject<HTMLElement | null>;
   /** Việc xong làm nút đó biến mất (publish, chốt, xoá, lưu trữ): focus về đây. */
   fallbackFocusRef: RefObject<HTMLElement | null>;
+  /** Hộp đã đóng hẳn (hết hiệu ứng): nơi dùng bỏ dữ liệu đang giữ cho hộp. */
+  onClosed?: () => void;
 }
 
 function focusTarget(
@@ -58,6 +60,7 @@ export function ConfirmDialog({
   onConfirm,
   returnFocusRef,
   fallbackFocusRef,
+  onClosed,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog
@@ -67,6 +70,7 @@ export function ConfirmDialog({
       }}
       onOpenChangeComplete={(isOpen) => {
         if (isOpen) return;
+        onClosed?.();
         // Nút mở hộp bị gỡ trong lúc hộp đang đóng thì focus rơi về <body>: kéo về chỗ dự phòng.
         requestAnimationFrame(() => {
           const active = document.activeElement;

@@ -305,9 +305,14 @@ Quy ước: thành công `{ "data": ... }`; lỗi `{ "error": { "code": "...", "
 | `POST /api/webhooks/sepay` | HMAC | payload SePay | `{ success: true }` |
 | `POST /api/admin/menus/:id/publish` | admin | — | menu; gửi Discord "mâm đã mở" (chưa có webhook thì bỏ qua). Lỗi 409: `MENU_NOT_DRAFT`, `MENU_PAST_CUTOFF`, `MENU_SHOP_CLOSED`, `MENU_EMPTY`; 404: `MENU_NOT_FOUND` |
 | `POST /api/admin/menus/:id/close` | admin | — | chốt sớm (`closes_at = now()`, cắt hạn trả tiền của đơn đang chờ), cron sẽ xử lý như chốt thường. Lỗi 409: `MENU_NOT_OPEN` |
-| `POST /api/admin/menus/:id/delivered` | admin | — | đặt `delivered_at`; gửi Discord "cơm tới rồi" |
-| `POST /api/admin/orders/:id/cancel` | admin | `{ note?: string }` | đơn sau khi hủy |
-| `POST /api/admin/transactions/:sepayId/assign` | admin | `{ orderCode: string }` | kết quả khớp |
+| `POST /api/admin/menus/:id/delivered` | admin | — | đặt `delivered_at`; gửi Discord "cơm tới rồi". Lỗi 409: `MENU_NOT_TODAY` (chỉ mâm hôm nay), `MENU_NOT_CLOSED` (menu nháp hoặc chưa tới giờ chốt), `MENU_ALREADY_DELIVERED`; 404: `MENU_NOT_FOUND` |
+| `POST /api/admin/orders/:id/cancel` | admin | `{ note?: string ≤200 }` (người đặt đọc được lý do) | đơn sau khi hủy (đơn đã trả → dòng hoàn cả phí). Lỗi 409: `NOT_CANCELLABLE`; 404: `ORDER_NOT_FOUND`; body JSON hỏng → 400 |
+| `POST /api/admin/transactions/:sepayId/assign` | admin | `{ orderCode: string }` (CM + 6 ký tự, gõ thường cũng được) | `{ result: 'matched' \| 'underpaid' \| 'late_payment' \| 'duplicate_payment' }`. Lỗi 409: `TX_NOT_ASSIGNABLE`; 404: `ORDER_NOT_FOUND` |
+| `POST /api/admin/transactions/:sepayId/refund` | admin | `{ bankBin, accountNo, accountName, note? }` (cùng quy tắc tài khoản nhận hoàn) | dòng hoàn `manual` cho giao dịch chưa khớp; giao dịch thành `refund_requested`. Lỗi 409: `TX_NOT_ASSIGNABLE` |
+| `POST /api/admin/transactions/:sepayId/ignore` | admin | `{ note: string 1–200 }` | bỏ qua giao dịch không cần gán, không cần hoàn (`match_status = 'ignored'`, lý do ở `admin_note`). Lỗi 409: `TX_NOT_ASSIGNABLE`, `NOTE_REQUIRED` |
+| `POST /api/admin/refunds/:id/done` | admin | — | `{ id, status: 'done', doneAt }`. Lỗi 409: `REFUND_ALREADY_DONE`; 404: `REFUND_NOT_FOUND` |
+
+`:sepayId` nhận cả số âm (giao dịch giả lập của `scripts/sepay-simulate.mjs`).
 
 **Đọc dữ liệu (không qua Worker, dùng supabase-js + RLS):** menu đang mở, đơn của mình, trạng thái đơn (Realtime), profile; admin đọc tất cả.
 
@@ -640,6 +645,25 @@ Nút **"Cơm đã tới"** (API → Discord). Admin hủy đơn bất kỳ.
 
 Bổ sung cho mockup `AdminDonHang` (Baro đồng ý 28/11/2026): thêm cột trạng thái ở tab Phát cơm (trước giờ chốt còn đơn chờ thanh toán); hộp thoại admin hủy đơn có ô ghi chú lý do; trạng thái trống cho từng tab. Số cạnh mục "Đơn hàng" ở thanh bên = số việc còn tồn (cần hoàn + giao dịch chưa khớp). Hai tab "Cần hoàn tiền" và "Giao dịch chưa khớp" hiện mọi việc còn tồn, không lọc theo ngày.
 
+Ghi chú khi làm Phase 8:
+
+- Migration `012_admin_operations.sql`:
+  - Hàm mới, chỉ `service_role` gọi được:
+    - `mark_refund_done`;
+    - `refund_unmatched_transaction` (dòng hoàn `manual`, tài khoản phải hợp lệ như 011);
+    - `ignore_unmatched_transaction` (lý do bắt buộc, cột mới `bank_transactions.admin_note`);
+    - `mark_menu_delivered` (chỉ mâm hôm nay, sau giờ chốt, một lần).
+  - `admin_cancel_order` báo `ORDER_NOT_FOUND` khi id không có thật, và lưu lý do trống thành NULL.
+  - Bỏ quyền ghi trên `refunds` và `bank_transactions` của `authenticated` (admin chỉ đọc, ghi qua Worker), bỏ policy `refunds_admin`.
+  - Thêm `refunds`, `bank_transactions` vào Realtime.
+- Nút "Bỏ qua" ở tab Giao dịch chưa khớp (Baro duyệt 28/11/2026): cho tiền giả lập lúc thử, lãi ngân hàng, chủ quán tự nạp... Giao dịch vẫn còn trong bảng để đối soát.
+- "Gán vào đơn" hỏi lại trước khi gán, kèm tên người đặt, tổng tiền và trạng thái của đơn mang mã đó.
+- Tab Gửi quán tính tổng suất từ món của các đơn đã trả mà trang đã tải (cùng điều kiện với view `menu_item_summary`), khỏi phải hỏi thêm một lần.
+- Đơn trả bằng tiền giả lập **không** tính vào tin gửi quán và số liệu đầu trang (trang ghi rõ số đơn bị bỏ ra). Dòng hoàn giả lập không có QR.
+- Trang nghe Realtime 3 bảng `orders`, `refunds`, `bank_transactions` và tự hỏi lại mỗi 20 giây phòng khi Realtime rớt.
+- "Giả lập": dòng hoàn hoặc đơn có ít nhất một giao dịch `sepay_id < 0` đều bị đánh dấu (đánh dấu thừa thì admin kiểm tra lại; bỏ sót thì có thể chuyển tiền thật).
+- Hoàn tay cho giao dịch không có đơn: nội dung chuyển khoản `HOAN GD<sepay_id>`.
+
 ### 15.8 Admin · Cài đặt (`/admin/settings`)
 
 Công tắc tổng "Quán mở/nghỉ", giờ chốt, hạn thanh toán, giới hạn suất/đơn, đơn/ngày, nơi giao, giờ giao, tài khoản nhận tiền (chọn ngân hàng → lưu **BIN**, số TK, tên chủ TK), **phí dịch vụ mỗi đơn** (đ, 0 = không thu; kèm dòng "Tháng này đã nhận <N> giao dịch tiền vào" (đếm từ `bank_transactions`) để Baro so với quota gói SePay mà chỉnh phí). Thanh "giao dịch tháng này" so với hạn mức gói SePay Free (50 giao dịch/tháng, hằng số trong code; đổi gói thì sửa hằng số). Đổi `cutoff_time` chỉ áp dụng cho menu tạo sau đó; đổi phí chỉ áp dụng cho đơn tạo sau đó. Giới hạn (form và CHECK ở DB, migration 008): hạn thanh toán 5–60 phút, tối đa 1–50 suất/đơn, 1–20 đơn/ngày, phí 0–20.000đ, nơi giao ≤ 120 ký tự; tài khoản nhận tiền để trống cả ba ô, hoặc có đủ ngân hàng (BIN 6 số) và số tài khoản (4–20 chữ số).
@@ -797,14 +821,15 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 8 — Admin: vận hành
 
-- [ ] `/admin/orders` 4 tab (mục 15.7), QR hoàn tiền, gán giao dịch, admin hủy đơn, "Cơm đã tới".
-- [ ] Ghi chú từ review bảo mật Phase 6: giao dịch có `sepay_id < 0` là giả lập (`scripts/sepay-simulate.mjs`); tab "Cần hoàn tiền" và "Giao dịch chưa khớp" phải đánh dấu rõ "Giả lập" để không chuyển hoàn tiền thật cho tiền giả.
+- [x] `/admin/orders` 4 tab (mục 15.7), QR hoàn tiền, gán giao dịch, admin hủy đơn, "Cơm đã tới". Thêm nút "Bỏ qua" giao dịch (Baro duyệt 28/11/2026). Migration 012 đã lên prod.
+- [x] Ghi chú từ review bảo mật Phase 6: giao dịch có `sepay_id < 0` là giả lập (`scripts/sepay-simulate.mjs`); tab "Cần hoàn tiền" và "Giao dịch chưa khớp" phải đánh dấu rõ "Giả lập" để không chuyển hoàn tiền thật cho tiền giả. Dòng hoàn giả lập không có QR, tài khoản hay nội dung chuyển khoản; đơn giả lập không tính vào tin gửi quán.
 
 **Xong khi:** một ngày vận hành thử chỉ cần dùng app (không mở Supabase dashboard).
 
 ### Phase 9 — Cron & đối soát
 
 - [ ] `scheduled()` theo mục 12; Discord 9:45 / chốt / tổng hợp gửi quán; đối soát SePay API.
+- [ ] Tin `#com-admin` "↩️ Cần hoàn ..." (mục 13), dời từ Phase 8: dòng hoàn sinh ở nhiều chỗ trong database (webhook tiền về muộn/trùng/thừa, người dùng hủy, admin hủy, cron hết hạn khi chuyển thiếu) nên cron gửi gộp các dòng hoàn mới thay vì gắn vào từng đường. Trước đó admin xem số việc tồn ở thanh bên.
 - [ ] Đối soát **bắt buộc có trước go-live** (review bảo mật Phase 6): webhook có vài đường làm mất giao dịch thật mà không ghi gì (Cài đặt gõ sai số tài khoản → bị bỏ qua và đã trả thành công cho SePay; payload đã ký nhưng sai dạng → 400; SePay hết lượt gửi lại). Đối soát so giao dịch tiền vào của tài khoản quán trên SePay API với `bank_transactions` và bù phần thiếu.
 
 **Xong khi:** đặt `closes_at` về quá khứ → trong ≤5 phút menu chốt, tin Discord đúng; xoá 1 dòng `bank_transactions` → cron đối soát bù lại.
