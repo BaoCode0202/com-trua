@@ -27,7 +27,6 @@
   "vars": {
     "APP_URL": "https://com-trua.comnhaminh.workers.dev",
     "SUPABASE_URL": "https://bnajybylifvpmymburqg.supabase.co",
-    "SHOP_ACCOUNT_NO": "",
   },
   // Tên các secret Worker cần (giá trị đặt bằng `wrangler secret put`, local ở `.dev.vars`).
   // Secret của SePay và Discord thêm vào đây khi tới phase dùng chúng.

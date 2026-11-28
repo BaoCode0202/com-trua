@@ -34,6 +34,7 @@ describe('postToDiscord', () => {
     expect(JSON.parse(String(init.body))).toEqual({
       content: 'Xin chào',
       allowed_mentions: { parse: [] },
+      flags: 4,
     });
   });
 

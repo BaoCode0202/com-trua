@@ -5,6 +5,9 @@
 
 export type DiscordOutcome = 'sent' | 'skipped' | 'failed';
 
+/** Cờ SUPPRESS_EMBEDS của Discord: không tự dựng khung xem trước cho link trong tin. */
+const SUPPRESS_EMBEDS = 1 << 2;
+
 function errorKind(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
@@ -22,8 +25,9 @@ export async function postToDiscord(
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      // parse: [] để không bao giờ lỡ tag @everyone hay ai đó.
-      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+      // parse: [] để không bao giờ lỡ tag @everyone hay ai đó; không dựng khung xem trước link
+      // (link lạ do người chuyển khoản gõ không thành thẻ trông như thật).
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] }, flags: SUPPRESS_EMBEDS }),
     });
     if (!response.ok) {
       console.warn(`Discord từ chối tin nhắn (HTTP ${response.status}).`);

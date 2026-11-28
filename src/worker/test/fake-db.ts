@@ -28,6 +28,11 @@ export interface FakeDbOptions {
   /** Các dòng trả về cho truy vấn món đang bán của một menu. */
   menuItems?: { price: number; dishes: { name: string } | null }[];
   menuItemsFailure?: { message: string };
+  /** Số tài khoản nhận tiền trong bảng settings (webhook SePay). */
+  shopAccountNo?: string;
+  settingsFailure?: { message: string };
+  /** Mã đơn database đã khớp cho giao dịch vừa ghi (tin Discord có tiền vào). */
+  matchedOrderCode?: string | null;
 }
 
 export interface FakeResult {
@@ -94,11 +99,26 @@ export function createFakeDb(options: FakeDbOptions = {}) {
     return { select: () => chain };
   }
 
+  const selectSettings = vi.fn(async () => {
+    if (options.settingsFailure) return { data: null, error: options.settingsFailure };
+    return { data: { bank_account_no: options.shopAccountNo ?? '' }, error: null };
+  });
+
   const db = {
     auth: { getUser },
     rpc,
     from: (table: string) => {
       if (table === 'daily_menu_items') return menuItemsQuery();
+      if (table === 'settings') return { select: () => ({ single: selectSettings }) };
+      if (table === 'bank_transactions') {
+        const code = options.matchedOrderCode;
+        const row = code ? { orders: { code } } : null;
+        return {
+          select: () => ({
+            eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }),
+          }),
+        };
+      }
       if (table !== 'profiles') throw new Error(`Bảng chưa được giả lập: ${table}`);
       return {
         select: (columns: string) => ({
@@ -110,5 +130,14 @@ export function createFakeDb(options: FakeDbOptions = {}) {
     },
   } as unknown as AdminDb;
 
-  return { db, getDb: () => db, getUser, selectRole, rpc, selectMenuItems, menuItemQueries };
+  return {
+    db,
+    getDb: () => db,
+    getUser,
+    selectRole,
+    rpc,
+    selectMenuItems,
+    menuItemQueries,
+    selectSettings,
+  };
 }

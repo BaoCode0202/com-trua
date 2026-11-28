@@ -20,6 +20,8 @@ const ICON_PATHS = {
   arrowRight: 'M5 12h14M12 5l7 7-7 7',
   star: 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9Z',
   qr: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h3v3h-3ZM21 14v.01M14 21h.01M17 21h4v-4',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  copy: 'M11 9h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM5 15V5a2 2 0 0 1 2-2h10',
   // Trang admin (AdminMenu, AdminCaiDat)
   chevronLeft: 'M15 18l-6-6 6-6',
   chevronRight: 'M9 18l6-6-6-6',

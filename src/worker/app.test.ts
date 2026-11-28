@@ -42,8 +42,9 @@ describe('public routes', () => {
     // Arrange
     const { app, getUser } = buildApp();
 
-    // Act: route webhook chưa có ở Phase 2 nên kết quả đúng là 404, không phải 401.
-    const res = await app.request('/api/webhooks/sepay', { method: 'POST' });
+    // Act: đường dẫn webhook không tồn tại nên kết quả đúng là 404, không phải 401.
+    // (Webhook SePay thật được test riêng ở routes/webhooks.test.ts.)
+    const res = await app.request('/api/webhooks/unknown', { method: 'POST' });
 
     // Assert
     expect(res.status).toBe(404);

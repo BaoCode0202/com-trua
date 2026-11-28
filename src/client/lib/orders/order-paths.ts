@@ -5,3 +5,9 @@ export const ORDER_PAY_ROUTE = '/orders/:orderId/pay';
 export function orderPayPath(orderId: string): string {
   return `/orders/${encodeURIComponent(orderId)}/pay`;
 }
+
+export const ORDER_SUCCESS_ROUTE = '/orders/:orderId/success';
+
+export function orderSuccessPath(orderId: string): string {
+  return `/orders/${encodeURIComponent(orderId)}/success`;
+}

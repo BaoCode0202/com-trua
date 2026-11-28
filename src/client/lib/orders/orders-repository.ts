@@ -27,6 +27,11 @@ export interface OrderView {
   /** ISO. */
   paymentExpiresAt: string;
   lines: OrderLineView[];
+  menuId: number;
+  /** Ngày của menu, "YYYY-MM-DD". */
+  menuDate: string;
+  /** Giờ chốt của menu, ISO (đổi ý thì hủy trước giờ này). */
+  menuClosesAt: string;
 }
 
 /** Đơn đang chờ thanh toán của người dùng (mỗi người tối đa một đơn), null nếu không có. */
@@ -43,18 +48,25 @@ export async function fetchPendingOrder(userId: string): Promise<PendingOrderRef
   return data;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** Một đơn của người dùng kèm các món; null nếu không có (sai id, hoặc đơn của người khác). */
 export async function fetchOrder(userId: string, orderId: string): Promise<OrderView | null> {
+  // Id sai dạng (gõ tay, link hỏng): không có đơn nào như vậy, khỏi hỏi database (sẽ báo lỗi kiểu dữ liệu).
+  if (!UUID.test(orderId)) return null;
   const { data, error } = await supabase
     .from('orders')
+    // Một chuỗi liền (không nối bằng +) để supabase-js suy ra được kiểu dữ liệu trả về.
     .select(
-      'id, code, status, total, service_fee, paid_amount, note, payment_expires_at, order_items(menu_item_id, dish_name, qty, unit_price)',
+      'id, code, status, total, service_fee, paid_amount, note, payment_expires_at, menu_id, order_items(menu_item_id, dish_name, qty, unit_price), daily_menus(menu_date, closes_at)',
     )
     .eq('id', orderId)
     .eq('user_id', userId)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
+  // Đơn luôn gắn với một menu (khoá ngoại); thiếu là dữ liệu hỏng, không đoán.
+  if (!data.daily_menus) throw new Error(`Đơn ${data.code} không có menu đi kèm.`);
   return {
     id: data.id,
     code: data.code,
@@ -70,5 +82,8 @@ export async function fetchOrder(userId: string, orderId: string): Promise<Order
       qty: line.qty,
       unitPrice: line.unit_price,
     })),
+    menuId: data.menu_id,
+    menuDate: data.daily_menus.menu_date,
+    menuClosesAt: data.daily_menus.closes_at,
   };
 }

@@ -6,7 +6,7 @@ import { formatVnClock, formatVnDayLabel } from '@shared/time';
 /** Giới hạn độ dài trường `content` của Discord. */
 export const DISCORD_CONTENT_LIMIT = 2000;
 const MORE_ITEMS_LINE = '• … và còn nữa';
-const MARKDOWN_CHARACTERS = /([\\*_~`|>])/g;
+const MARKDOWN_CHARACTERS = /([\\*_~`|>[\]()#@:<])/g;
 
 /** Tên món do admin gõ: thoát ký tự định dạng để Discord hiện đúng chữ. */
 function escapeDiscordMarkdown(text: string): string {
@@ -44,4 +44,54 @@ export function buildMenuPublishedMessage(input: MenuPublishedMessageInput): str
   }
   const truncated = kept.length < itemLines.length;
   return [header, ...kept, ...(truncated ? [MORE_ITEMS_LINE] : []), footer].join('\n');
+}
+
+/** Nội dung chuyển khoản do người chuyển tự gõ: chỉ giữ chừng này ký tự trong tin Discord. */
+const PAYMENT_CONTENT_LIMIT = 120;
+const WHITESPACE_RUN = /\s+/g;
+const BACKTICK = /`/g;
+
+export type PaymentResult =
+  'matched' | 'underpaid' | 'late_payment' | 'duplicate_payment' | 'no_order';
+
+export interface PaymentMessageInput {
+  amount: number;
+  /** Mã đơn database đã khớp; null khi không khớp đơn nào. */
+  orderCode: string | null;
+  /** Nội dung chuyển khoản gốc: người chuyển tự gõ, coi là dữ liệu không tin được. */
+  transferContent: string;
+  result: PaymentResult;
+  appUrl: string;
+}
+
+const PAYMENT_HEADLINES: Readonly<Record<PaymentResult, string>> = {
+  matched: '💰 **Đã nhận đủ tiền**',
+  underpaid: '⚠️ **Chuyển thiếu**',
+  late_payment: '⏰ **Tiền về muộn** (đơn đã hết hạn hoặc bị hủy) · cần hoàn',
+  duplicate_payment: '🔁 **Chuyển trùng** (đơn đã trả rồi) · cần hoàn',
+  no_order: '❓ **Tiền vào không khớp đơn nào** · vào trang admin gán tay',
+};
+
+function truncate(text: string, limit: number): string {
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+/**
+ * Chữ do người ngoài gõ (nội dung chuyển khoản) đưa vào Discord an toàn: gộp mọi xuống dòng và
+ * khoảng trắng (không giả được dòng mới), rồi để trong khung code (không có link bấm được, không
+ * định dạng, không tag). Dấu ` trong chữ đổi thành ' để không thoát được khỏi khung.
+ */
+export function inlineUntrustedText(text: string, limit: number): string {
+  const flat = text.replace(WHITESPACE_RUN, ' ').trim().replace(BACKTICK, "'");
+  return flat ? `\`${truncate(flat, limit)}\`` : '(trống)';
+}
+
+/** Tin `#com-admin` khi có tiền vào: kết quả khớp đơn, số tiền, mã đơn, nội dung chuyển khoản. */
+export function buildPaymentMessage(input: PaymentMessageInput): string {
+  const orderPart = input.orderCode ? ` · đơn ${escapeDiscordMarkdown(input.orderCode)}` : '';
+  return [
+    `${PAYMENT_HEADLINES[input.result]}: ${formatVnd(input.amount)}${orderPart}`,
+    `Nội dung chuyển khoản: ${inlineUntrustedText(input.transferContent, PAYMENT_CONTENT_LIMIT)}`,
+    `👉 ${input.appUrl}/admin/orders`,
+  ].join('\n');
 }

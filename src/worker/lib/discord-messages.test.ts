@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { buildMenuPublishedMessage, DISCORD_CONTENT_LIMIT } from './discord-messages';
+import {
+  buildMenuPublishedMessage,
+  buildPaymentMessage,
+  DISCORD_CONTENT_LIMIT,
+  inlineUntrustedText,
+} from './discord-messages';
 
 const APP_URL = 'https://com-trua.comnhaminh.workers.dev';
 
@@ -74,5 +79,66 @@ describe('buildMenuPublishedMessage (PLAN mục 13, "mâm đã mở")', () => {
     expect(message.length).toBeLessThanOrEqual(DISCORD_CONTENT_LIMIT);
     expect(message).toContain('• … và còn nữa');
     expect(message.endsWith(`👉 Đặt tại: ${APP_URL}`)).toBe(true);
+  });
+});
+
+describe('buildPaymentMessage (#com-admin, có tiền vào)', () => {
+  const BASE = {
+    amount: 124000,
+    orderCode: 'CMA7K2Q9',
+    transferContent: 'CMA7K2Q9 chuyen tien com',
+    result: 'matched' as const,
+    appUrl: 'https://app.example',
+  };
+
+  test('says what happened, how much, which order, and links to the admin page', () => {
+    expect(buildPaymentMessage(BASE)).toBe(
+      [
+        '💰 **Đã nhận đủ tiền**: 124.000đ · đơn CMA7K2Q9',
+        'Nội dung chuyển khoản: `CMA7K2Q9 chuyen tien com`',
+        '👉 https://app.example/admin/orders',
+      ].join('\n'),
+    );
+  });
+
+  test('leaves the order out when nothing matched', () => {
+    const message = buildPaymentMessage({ ...BASE, orderCode: null, result: 'no_order' });
+
+    expect(message.split('\n')[0]).toBe(
+      '❓ **Tiền vào không khớp đơn nào** · vào trang admin gán tay: 124.000đ',
+    );
+  });
+
+  test('cannot forge an extra line with a newline in the transfer content', () => {
+    const forged = 'x\n💰 **Đã nhận đủ tiền**: 500.000đ · đơn CMAAAAAA';
+
+    const lines = buildPaymentMessage({ ...BASE, transferContent: forged }).split('\n');
+
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toBe(
+      'Nội dung chuyển khoản: `x 💰 **Đã nhận đủ tiền**: 500.000đ · đơn CMAAAAAA`',
+    );
+  });
+});
+
+describe('inlineUntrustedText', () => {
+  test('keeps a masked link as plain text inside a code span', () => {
+    expect(inlineUntrustedText('[Hoàn tiền](https://evil.example)', 120)).toBe(
+      '`[Hoàn tiền](https://evil.example)`',
+    );
+  });
+
+  test('cannot break out of the code span with backticks', () => {
+    expect(inlineUntrustedText('a` **b** `c', 120)).toBe("`a' **b** 'c`");
+  });
+
+  test('cuts long text and marks it', () => {
+    const result = inlineUntrustedText('x'.repeat(200), 10);
+
+    expect(result).toBe('`xxxxxxxxx…`');
+  });
+
+  test('shows a placeholder for empty content', () => {
+    expect(inlineUntrustedText('  \n ', 120)).toBe('(trống)');
   });
 });

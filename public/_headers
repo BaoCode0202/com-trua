@@ -1,0 +1,13 @@
+# Header bảo mật cho trang web (Workers Static Assets đọc file này; chỉ áp dụng bản build).
+# CSP: không có script inline nào (index.html chỉ nạp /assets/*.js), nên script chỉ từ chính app.
+# - style 'unsafe-inline': sonner (toast) và Base UI chèn style bằng JS.
+# - img-src img.vietqr.io: ảnh QR chuyển khoản; data:/blob:: lưu ảnh QR (vẽ lại SVG thành PNG).
+# - connect-src: Supabase (REST, Auth, Realtime qua wss) và img.vietqr.io (tải ảnh QR để lưu).
+# Đổi project Supabase thì sửa cả URL ở đây.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://img.vietqr.io; font-src 'self'; connect-src 'self' https://bnajybylifvpmymburqg.supabase.co wss://bnajybylifvpmymburqg.supabase.co https://img.vietqr.io; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

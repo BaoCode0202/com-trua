@@ -1,6 +1,8 @@
 -- Kịch bản kiểm thử DB: chạy sau khi apply migrations. Mỗi NOTICE "OK ..." là một case pass; lỗi "FAIL ..." là case hỏng.
 \set ON_ERROR_STOP 1
 \set QUIET 1
+-- Giờ ngân hàng ghi nhận giao dịch trong các kịch bản = bây giờ (giờ VN), như ngoài đời.
+select to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') as tx_now \gset
 -- 1. Chặn domain
 do $$ begin
   begin insert into auth.users (id, email) values (gen_random_uuid(), 'a@gmail.com'); raise exception 'FAIL';
@@ -39,8 +41,8 @@ exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise not
 select id, taken, quota from daily_menu_items order by id;
 
 -- 4. Thanh toán: thiếu → đủ → webhook trùng → trả trùng
-select apply_bank_transaction(jsonb_build_object('id',1,'transferAmount',70000,'content','MBVCB '||:'lan_code'||' chuyen tien','transactionDate','2026-11-30 09:10:00')) as r1;
-select apply_bank_transaction(jsonb_build_object('id',2,'transferAmount',10000,'code',:'lan_code','content','x','transactionDate','2026-11-30 09:11:00')) as r2;
+select apply_bank_transaction(jsonb_build_object('id',1,'transferAmount',70000,'content','MBVCB '||:'lan_code'||' chuyen tien','transactionDate', :'tx_now')) as r1;
+select apply_bank_transaction(jsonb_build_object('id',2,'transferAmount',10000,'code',:'lan_code','content','x','transactionDate', :'tx_now')) as r2;
 select apply_bank_transaction(jsonb_build_object('id',2,'transferAmount',10000,'code',:'lan_code','content','x')) as r3_dup_webhook;
 select apply_bank_transaction(jsonb_build_object('id',3,'transferAmount',80000,'content',lower(:'lan_code'))) as r4_paid_twice;
 select code, status, paid_amount from orders;
@@ -309,6 +311,115 @@ do $$ declare v_menu bigint; begin
   exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'MENU_NOT_OPEN' then raise exception 'FAIL 12z: %', sqlerrm; end if;
     raise notice 'OK 12z đặt đơn đua với Chốt sớm vẫn bị chặn: %', sqlerrm; end;
 end $$;
+
+-- 13. Khớp giao dịch vào đơn chắc hơn (migration 009). Hai người mới để không vướng "1 đơn chờ/người".
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000004','hoa@ticketbox.vn','{"full_name":"Hoa"}'),
+ ('00000000-0000-0000-0000-000000000005','tuan@ticketbox.vn','{"full_name":"Tuấn"}');
+insert into daily_menus (menu_date, status, published_at) values ('2099-07-01', 'published', now());
+select id as m13 from daily_menus where menu_date = '2099-07-01' \gset
+insert into daily_menu_items (menu_id, dish_id, price) select :m13, id, default_price from dishes where name = 'Cơm gà';
+select id as i13 from daily_menu_items where menu_id = :m13 \gset
+select code as c13a, total as t13a from create_order('00000000-0000-0000-0000-000000000004', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm13a') \gset
+select code as c13b, total as t13b from create_order('00000000-0000-0000-0000-000000000005', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm13b') \gset
+-- 13a. SePay tách dư (hậu tố 6–8 ký tự) vì người chuyển gõ dính liền: vẫn khớp đúng đơn
+select apply_bank_transaction(jsonb_build_object('id', 1301, 'transferAmount', :t13a,
+  'code', :'c13a' || 'CH', 'content', :'c13a' || 'CHUYENTIEN', 'transactionDate', :'tx_now')) as r13a \gset
+select case when :'r13a' = 'matched' and (select status = 'paid' from orders where code = :'c13a')
+             and (select code = :'c13a' from bank_transactions where sepay_id = 1301)
+  then 'OK 13a mã SePay dư ký tự vẫn khớp đúng đơn' else 'FAIL 13a' end;
+-- 13b. Không có mã SePay, nội dung có một chuỗi giống mã nhưng không phải đơn nào, rồi mới tới mã thật
+select apply_bank_transaction(jsonb_build_object('id', 1302, 'transferAmount', :t13b,
+  'content', 'CMXXXXXX tra tien ' || :'c13b', 'transactionDate', :'tx_now')) as r13b \gset
+select case when :'r13b' = 'matched' and (select status = 'paid' from orders where code = :'c13b')
+  then 'OK 13b bỏ qua chuỗi giống mã, khớp đúng mã của đơn thật' else 'FAIL 13b' end;
+-- 13c. Không khớp đơn nào: vẫn lưu mã đoán được để admin gán tay
+select apply_bank_transaction(jsonb_build_object('id', 1303, 'transferAmount', 45000,
+  'content', 'tien com cmzzzzzz', 'transactionDate', :'tx_now')) as r13c \gset
+select case when :'r13c' = 'no_order'
+             and (select code = 'CMZZZZZZ' and order_id is null from bank_transactions where sepay_id = 1303)
+  then 'OK 13c không khớp đơn: lưu mã đoán được, chờ admin gán' else 'FAIL 13c' end;
+-- 13d. SePay gửi lại đúng giao dịch đó: không ghi trùng, không trừ tiền lần nữa
+select apply_bank_transaction(jsonb_build_object('id', 1301, 'transferAmount', :t13a,
+  'code', :'c13a' || 'CH', 'content', :'c13a' || 'CHUYENTIEN', 'transactionDate', :'tx_now')) as r13d \gset
+select case when :'r13d' = 'duplicate'
+             and (select paid_amount = :t13a from orders where code = :'c13a')
+             and (select count(*) = 1 from bank_transactions where sepay_id = 1301)
+  then 'OK 13d webhook gửi lại không ghi trùng' else 'FAIL 13d' end;
+-- 13e. Chuyển thiếu rồi chuyển nốt: lần đầu "underpaid", lần sau đủ thì "matched"
+select code as c13e, total as t13e from create_order('00000000-0000-0000-0000-000000000004', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm13e') \gset
+select apply_bank_transaction(jsonb_build_object('id', 1304, 'transferAmount', 20000,
+  'code', :'c13e', 'content', :'c13e', 'transactionDate', :'tx_now')) as r13e1 \gset
+select apply_bank_transaction(jsonb_build_object('id', 1305, 'transferAmount', :t13e - 20000,
+  'code', :'c13e', 'content', :'c13e', 'transactionDate', :'tx_now')) as r13e2 \gset
+select case when :'r13e1' = 'underpaid' and :'r13e2' = 'matched'
+             and (select status = 'paid' and paid_amount = total from orders where code = :'c13e')
+  then 'OK 13e chuyển thiếu rồi chuyển nốt' else 'FAIL 13e: ' || :'r13e1' || ' / ' || :'r13e2' end;
+-- 13f. Nội dung nhắc tới hai đơn có thật, không có mã SePay: không đoán, để admin gán tay
+select apply_bank_transaction(jsonb_build_object('id', 1306, 'transferAmount', 45000,
+  'content', :'c13a' || ' ' || :'c13b', 'transactionDate', :'tx_now')) as r13f \gset
+select case when :'r13f' = 'no_order'
+             and (select order_id is null from bank_transactions where sepay_id = 1306)
+  then 'OK 13f nội dung có hai mã đơn thật: không đoán' else 'FAIL 13f: ' || :'r13f' end;
+-- 13g. Mã nằm chồng sau chữ "CM" thừa ("CMCMxxxxxx"): vẫn tìm ra đúng mã
+select code as c13g, total as t13g from create_order('00000000-0000-0000-0000-000000000005', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm13g') \gset
+select apply_bank_transaction(jsonb_build_object('id', 1307, 'transferAmount', :t13g,
+  'content', 'CM' || :'c13g' || ' com trua', 'transactionDate', :'tx_now')) as r13g \gset
+select case when :'r13g' = 'matched' and (select status = 'paid' from orders where code = :'c13g')
+  then 'OK 13g mã nằm chồng vẫn khớp' else 'FAIL 13g: ' || :'r13g' end;
+-- 13h. Mã SePay khớp một đơn thì dùng đơn đó, kể cả khi nội dung nhắc thêm đơn khác
+select code as c13h, total as t13h from create_order('00000000-0000-0000-0000-000000000004', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm13h') \gset
+select apply_bank_transaction(jsonb_build_object('id', 1308, 'transferAmount', :t13h,
+  'code', :'c13h', 'content', :'c13a' || ' ' || :'c13h', 'transactionDate', :'tx_now')) as r13h \gset
+select case when :'r13h' = 'matched' and (select status = 'paid' from orders where code = :'c13h')
+  then 'OK 13h ưu tiên mã SePay tách được' else 'FAIL 13h: ' || :'r13h' end;
+-- 13i. Ngày giờ không có thật thì database báo lỗi (Worker đã chặn trước bằng kiểm tra ngày)
+do $$ begin perform apply_bank_transaction(jsonb_build_object('id', 1309, 'transferAmount', 1000,
+  'content', 'x', 'transactionDate', '2026-13-45 99:99:99')); raise exception 'FAIL 13i';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 13i ngày không có thật bị từ chối: %', sqlerrm; end $$;
+
+-- 14. Hạn thanh toán là hạn thật (migration 010)
+-- 14a. Tiền chuyển SAU hạn vào đơn còn "chờ" (cron chưa chạy): đơn hết hạn, trả suất, hoàn như tiền về muộn
+select code as c14a, total as t14a, id as o14a from create_order('00000000-0000-0000-0000-000000000004', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm14a') \gset
+select taken as taken14a from daily_menu_items where id = :i13 \gset
+update orders set payment_expires_at = now() - interval '2 minutes' where id = :'o14a';
+select apply_bank_transaction(jsonb_build_object('id', 1401, 'transferAmount', :t14a, 'code', :'c14a', 'content', :'c14a',
+  'transactionDate', to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS'))) as r14a \gset
+select case when :'r14a' = 'late_payment'
+             and (select status = 'expired' and paid_amount = 0 from orders where id = :'o14a')
+             and (select taken = :taken14a - 1 from daily_menu_items where id = :i13)
+             and exists (select 1 from refunds where order_id = :'o14a' and reason = 'late_payment' and amount = :t14a)
+  then 'OK 14a tiền chuyển sau hạn: đơn hết hạn, trả suất, hoàn tiền về muộn' else 'FAIL 14a: ' || :'r14a' end;
+-- 14b. Chuyển KỊP hạn nhưng webhook tới sau hạn (SePay gửi lại sau sự cố): vẫn nhận là đã trả
+select code as c14b, total as t14b, id as o14b from create_order('00000000-0000-0000-0000-000000000005', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm14b') \gset
+update orders set payment_expires_at = now() - interval '1 minute' where id = :'o14b';
+select apply_bank_transaction(jsonb_build_object('id', 1402, 'transferAmount', :t14b, 'code', :'c14b', 'content', :'c14b',
+  'transactionDate', to_char((now() - interval '10 minutes') at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS'))) as r14b \gset
+select case when :'r14b' = 'matched' and (select status = 'paid' from orders where id = :'o14b')
+  then 'OK 14b chuyển kịp hạn, webhook tới muộn: vẫn nhận' else 'FAIL 14b: ' || :'r14b' end;
+-- 14c. Đặt lại ngay khi đơn cũ vừa quá hạn (cron chưa chạy): đơn cũ hết hạn, đơn mới tạo được
+select id as o14c from create_order('00000000-0000-0000-0000-000000000004', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm14c') \gset
+update orders set payment_expires_at = now() - interval '1 minute' where id = :'o14c';
+select id as o14c2 from create_order('00000000-0000-0000-0000-000000000004', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm14c2') \gset
+select case when (select status = 'expired' from orders where id = :'o14c')
+             and (select status = 'pending_payment' from orders where id = :'o14c2')
+  then 'OK 14c đặt lại ngay khi đơn cũ quá hạn: không bị chặn "còn đơn chờ"' else 'FAIL 14c' end;
+-- 14d. Đơn còn hạn thì đặt đơn khác vẫn bị chặn như cũ (trigger không hết hạn nhầm đơn còn hạn)
+do $$ begin
+  perform create_order('00000000-0000-0000-0000-000000000004', (select id from daily_menus where menu_date = '2099-07-01'),
+    jsonb_build_array(jsonb_build_object('menu_item_id', (select mi.id from daily_menu_items mi join daily_menus m on m.id = mi.menu_id where m.menu_date = '2099-07-01'), 'qty', 1)), null, 'm14d');
+  raise exception 'FAIL 14d';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'HAS_PENDING_ORDER' then raise exception 'FAIL 14d: %', sqlerrm; end if;
+  raise notice 'OK 14d đơn còn hạn vẫn chặn đơn chờ thứ hai: %', sqlerrm; end $$;
 
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';

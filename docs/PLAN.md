@@ -221,7 +221,7 @@ com-trua/
 | `APP_URL` | var | `wrangler.jsonc` › `vars` | Link trong tin Discord |
 | ~~`SHOP_ACCOUNT_NO`~~ | — | **Bỏ ở Phase 6** | Webhook so `accountNumber` với `settings.bank_account_no` (trang Cài đặt), để số tài khoản chỉ nằm một nơi (Baro chốt 28/11/2026) |
 | `SUPABASE_SECRET_KEY` | **secret** | `wrangler secret put` | Worker gọi RPC |
-| `SEPAY_WEBHOOK_SECRET` | **secret** | `wrangler secret put` | Verify HMAC |
+| `SEPAY_WEBHOOK_SECRET` | **secret** | `wrangler secret put` | Verify HMAC. Chưa đặt thì webhook trả 500 (từ chối); đặt xong thì thêm vào `secrets.required` |
 | `SEPAY_API_TOKEN` | **secret** | `wrangler secret put` | Cron đối soát |
 | `DISCORD_WEBHOOK_PUBLIC` | **secret** | `wrangler secret put` | `#com-trua` |
 | `DISCORD_WEBHOOK_ADMIN` | **secret** | `wrangler secret put` | `#com-admin` |
@@ -395,6 +395,15 @@ Payload SePay có các trường: `id`, `gateway`, `transactionDate` (giờ VN, 
 
 **Kết quả `apply_bank_transaction`:** `matched`, `underpaid`, `late_payment`, `duplicate_payment`, `no_order`, `duplicate`. Các ca cần hoàn tiền tự sinh dòng trong `refunds`.
 
+**Đã làm ở Phase 6** (`src/worker/routes/webhooks.ts`, đối chiếu developer.sepay.vn ngày 28/11/2026):
+
+- SePay chỉ coi là thành công khi nhận **200/201 kèm đúng `{"success": true}`**; chỉ gửi lại khi lỗi 5xx nếu webhook bật **"Tự động gửi lại khi server trả lỗi"** (tối đa 7 lần trong ~33 phút). Lỗi database và lúc chưa điền tài khoản trong Cài đặt đều trả 5xx để SePay gửi lại.
+- Thứ tự kiểm tra: thiếu `SEPAY_WEBHOOK_SECRET` hoặc ngắn hơn 16 ký tự → 500 (từ chối, không bỏ qua) · body > 64 KB → 413 (kiểm tra `Content-Length` rồi đọc luồng có giới hạn, không nạp cả body lớn) · timestamp lệch > **1 giờ** → 401 (chưa rõ SePay có ký lại khi gửi lại không; database đã chống ghi trùng theo `id` nên gửi lại yêu cầu cũ không gây hại) · sai chữ ký (HMAC trên đúng byte thô, `crypto.subtle.verify`) → 401 · dữ liệu sai dạng (zod, kể cả ngày giờ không có thật) → 400 · `id = 0` (nút "Gửi thử") hoặc tiền ra → bỏ qua, trả thành công · tài khoản khác → bỏ qua, ghi cảnh báo kèm 4 số cuối · còn lại gọi `apply_bank_transaction`, rồi báo `#com-admin` (trừ khi `duplicate`).
+- Tin `#com-admin`: mã đơn lấy từ database (đơn đã khớp), nội dung chuyển khoản do người chuyển gõ được gộp thành một dòng và để trong khung code (không chèn được link, định dạng, dòng giả); mọi tin Discord tắt khung xem trước link (`flags: 4`).
+- Tài khoản quán khớp khi `accountNumber` **hoặc** `subAccount` (tài khoản ảo VA) bằng `settings.bank_account_no`: ngân hàng nhận qua VA thì Cài đặt lưu số VA.
+- Migration `009_bank_code_matching.sql`: ứng viên là mã SePay tách được (cắt về đúng `CM` + 6 ký tự) và mọi chuỗi `CM` + 6 ký tự ở từng vị trí trong nội dung. Mã SePay khớp đơn có thật thì dùng; không thì nội dung khớp đúng một đơn mới dùng, khớp từ hai đơn trở lên thì `no_order` để admin gán tay.
+- Cấu hình SePay nên đặt: "Cấu trúc mã thanh toán" tiền tố `CM`, hậu tố **đúng 6** ký tự, loại "Số và chữ"; webhook sự kiện tiền vào, JSON, HMAC-SHA256, **không** bật "Chỉ gửi khi có mã thanh toán". Kiểm tra luật nội dung riêng của ngân hàng (VD VietinBank cá nhân cần `SEVQR`) khi cấu hình.
+
 ### 11.3 Trang thanh toán chờ tiền về
 
 - Subscribe Realtime `orders` (filter `id=eq.<orderId>`), **kèm polling dự phòng 5 giây**; dừng khi tab ẩn, khi đơn rời trạng thái `pending_payment`, hoặc khi hết hạn.
@@ -402,7 +411,8 @@ Payload SePay có các trường: `id`, `gateway`, `transactionDate` (giờ VN, 
 
 ### 11.4 Test
 
-- Dùng **SePay CLI** để chuyển tiếp webhook về local và giả lập giao dịch trên sandbox; hoặc nút "Test send" trong dashboard SePay.
+- Dùng **SePay CLI** để chuyển tiếp webhook về local và giả lập giao dịch trên sandbox; hoặc nút "Test send" trong dashboard SePay. Lưu ý: giao dịch sandbox mang số tài khoản sandbox nên webhook production bỏ qua; "Gửi thử" mang `id = 0` nên cũng chỉ được xác nhận, không ghi.
+- **Giả lập trên production** (Phase 6): `node scripts/sepay-simulate.mjs --code CMxxxxxx --amount <số tiền> --account <số TK trong Cài đặt> --yes`. Script ký đúng như SePay bằng secret lấy từ biến môi trường hoặc `.dev.vars` (không nhận qua tham số), dùng **id âm** nên không bao giờ trùng giao dịch thật; `--id <id cũ>` để thử gửi lại. Giao dịch giả được ghi thật vào database.
 - E2E: Playwright tự ký payload bằng `SEPAY_WEBHOOK_SECRET` của môi trường test rồi POST vào webhook.
 - Tài liệu: https://developer.sepay.vn (Webhooks, xác thực, bảo mật), https://docs.sepay.vn/gioi-thieu-api.html (User API cho đối soát).
 
@@ -766,10 +776,11 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 6 — Thanh toán & thành công
 
-- [ ] Trang thanh toán (mục 15.3) với VietQR, nút chép, đồng hồ, Realtime + polling.
-- [ ] Webhook SePay (mục 11.2), Discord admin khi có tiền.
-- [ ] Trang thành công (mục 15.4).
-- [ ] Test bằng SePay CLI/sandbox.
+- [x] Trang thanh toán (mục 15.3) với VietQR, nút chép, đồng hồ, Realtime + polling.
+- [x] Webhook SePay (mục 11.2), Discord admin khi có tiền (chưa có webhook Discord thì tự bỏ qua).
+- [x] Trang thành công (mục 15.4).
+- [x] Làm thêm sau review: migration `009` (khớp mã đơn chắc hơn), `010` (hạn thanh toán theo giờ ngân hàng; đơn quá hạn của chính mình hết hạn khi đặt đơn mới); CSP và header bảo mật (`public/_headers`, `secureHeaders` cho API); trang thanh toán theo dõi thêm 10 phút sau hạn.
+- [ ] Thử trên production bằng `scripts/sepay-simulate.mjs` (thay cho SePay CLI/sandbox: giao dịch sandbox mang số tài khoản sandbox nên webhook production bỏ qua). Chờ Baro cấu hình SePay, `SEPAY_WEBHOOK_SECRET` và tài khoản trong Cài đặt (Baro để sau, 28/11/2026).
 
 **Xong khi:** giả lập chuyển đủ → tự sang thành công ≤5s; chuyển thiếu → "còn thiếu"; webhook gửi lại không tạo trùng.
 
@@ -782,12 +793,14 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 ### Phase 8 — Admin: vận hành
 
 - [ ] `/admin/orders` 4 tab (mục 15.7), QR hoàn tiền, gán giao dịch, admin hủy đơn, "Cơm đã tới".
+- [ ] Ghi chú từ review bảo mật Phase 6: giao dịch có `sepay_id < 0` là giả lập (`scripts/sepay-simulate.mjs`); tab "Cần hoàn tiền" và "Giao dịch chưa khớp" phải đánh dấu rõ "Giả lập" để không chuyển hoàn tiền thật cho tiền giả.
 
 **Xong khi:** một ngày vận hành thử chỉ cần dùng app (không mở Supabase dashboard).
 
 ### Phase 9 — Cron & đối soát
 
 - [ ] `scheduled()` theo mục 12; Discord 9:45 / chốt / tổng hợp gửi quán; đối soát SePay API.
+- [ ] Đối soát **bắt buộc có trước go-live** (review bảo mật Phase 6): webhook có vài đường làm mất giao dịch thật mà không ghi gì (Cài đặt gõ sai số tài khoản → bị bỏ qua và đã trả thành công cho SePay; payload đã ký nhưng sai dạng → 400; SePay hết lượt gửi lại). Đối soát so giao dịch tiền vào của tài khoản quán trên SePay API với `bank_transactions` và bù phần thiếu.
 
 **Xong khi:** đặt `closes_at` về quá khứ → trong ≤5 phút menu chốt, tin Discord đúng; xoá 1 dòng `bank_transactions` → cron đối soát bù lại.
 
