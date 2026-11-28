@@ -74,6 +74,24 @@ export function formatVnClock(instant: string | Date): string {
   return `${partValue(parts, 'hour')}:${partValue(parts, 'minute')}`;
 }
 
+const vnDateTimeParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: VN_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** "YYYY-MM-DD HH:mm:ss" giờ Việt Nam, không kèm múi giờ (cách SePay ghi giờ giao dịch). */
+export function formatVnDateTime(instant: Date): string {
+  const parts = vnDateTimeParts.formatToParts(instant);
+  const value = (type: Intl.DateTimeFormatPartTypes) => partValue(parts, type);
+  return `${value('year')}-${value('month')}-${value('day')} ${value('hour')}:${value('minute')}:${value('second')}`;
+}
+
 const MINUTES_PER_HOUR = 60;
 const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
 

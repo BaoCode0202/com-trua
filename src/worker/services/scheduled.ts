@@ -1,15 +1,68 @@
+import {
+  announceClosedMenus,
+  announceNewRefunds,
+  closeDueMenus,
+  remindClosing,
+  type CronContext,
+} from './cron-jobs';
+import { createCronRepository, type CronRepository } from './cron-repository';
+import { isReconcileTick, reconcileSepay, type FetchTransactions } from './reconcile';
 import { adminDb, type GetAdminDb } from './supabase';
 
-/**
- * Việc của cron `*\/5` (PLAN mục 12). Hiện chỉ cho đơn quá hạn thanh toán hết hạn để trả suất và
- * gỡ chặn "1 đơn chờ/người" (Baro duyệt làm sớm ở Phase 5). Chốt menu, báo Discord, đối soát
- * làm ở Phase 9. Mọi lỗi (kể cả thiếu cấu hình) thành promise bị từ chối, để lần chạy cron đó
- * hiện là thất bại trong log của Worker.
- *
- * Trả về số đơn vừa hết hạn.
- */
-export async function runScheduledJobs(env: Env, getDb: GetAdminDb = adminDb): Promise<number> {
-  const { data, error } = await getDb(env).rpc('expire_overdue_orders');
-  if (error) throw new Error(`Cron: expire_overdue_orders lỗi: ${error.message}`);
-  return data;
+// Cron `*/5` (PLAN mục 12). Thứ tự: cho đơn quá hạn hết hạn → chốt mâm → báo chốt mâm (Discord)
+// → nhắc sắp chốt → báo dòng hoàn mới → đối soát SePay (phút chia hết cho 15). Mỗi bước chạy riêng: một bước
+// lỗi không chặn các bước sau, nhưng cả lượt vẫn báo thất bại để thấy trong log của Worker.
+
+interface CronStep {
+  name: string;
+  run: (ctx: CronContext) => Promise<unknown>;
+}
+
+/** Thay được trong test: repository giả, hoặc client database giả, và cách gọi SePay API. */
+export interface ScheduledDeps {
+  repo?: CronRepository;
+  getDb?: GetAdminDb;
+  fetchTransactions?: FetchTransactions;
+}
+
+function stepsFor(now: Date, deps: ScheduledDeps): CronStep[] {
+  const steps: CronStep[] = [
+    { name: 'hết hạn đơn', run: ({ repo }) => repo.expireOverdueOrders() },
+    { name: 'chốt mâm', run: closeDueMenus },
+    { name: 'báo chốt mâm', run: announceClosedMenus },
+    { name: 'nhắc chốt', run: remindClosing },
+    { name: 'báo dòng hoàn', run: announceNewRefunds },
+  ];
+  if (isReconcileTick(now)) {
+    steps.push({
+      name: 'đối soát SePay',
+      run: (ctx) => reconcileSepay(ctx, deps.fetchTransactions),
+    });
+  }
+  return steps;
+}
+
+/** Một lượt cron. `scheduledTime`: mốc giờ cron được lên lịch (ms). */
+export async function runScheduledJobs(
+  env: Env,
+  scheduledTime: number,
+  deps: ScheduledDeps = {},
+): Promise<void> {
+  const now = new Date(scheduledTime);
+  const repo = deps.repo ?? createCronRepository((deps.getDb ?? adminDb)(env));
+  const ctx: CronContext = { repo, env, now };
+
+  const failed: string[] = [];
+  for (const step of stepsFor(now, deps)) {
+    try {
+      await step.run(ctx);
+    } catch (error) {
+      failed.push(step.name);
+      console.error(
+        `Cron lỗi ở bước "${step.name}":`,
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+  if (failed.length > 0) throw new Error(`Cron lỗi ở: ${failed.join(', ')}`);
 }

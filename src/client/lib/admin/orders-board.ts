@@ -1,13 +1,21 @@
 import type { AssignResult } from '@shared/admin-operations';
-import type { Enums } from '@shared/db.types';
-import { formatVnDayLabel, vnDateOf } from '@shared/time';
+import { vnDateOf } from '@shared/time';
 import type { OrderStatus } from '@shared/order-api';
 import type { RefundAccount } from '@shared/refund-account';
+import { isRealPaid, type RefundReason } from '@shared/shop-summary';
 import { vietQrUrl } from '@client/lib/payments/vietqr';
 
 // Logic thuần của trang admin vận hành `/admin/orders` (PLAN mục 15.7, mockup AdminDonHang).
+// Bảng gửi quán và nhãn lý do hoàn nằm ở @shared/shop-summary (cron chốt mâm dùng chung).
 
-export type RefundReason = Enums<'refund_reason'>;
+export {
+  dishSummary,
+  REFUND_REASON_LABELS,
+  shopMessage,
+  simulatedPaidCount,
+  type DishSummary,
+  type RefundReason,
+} from '@shared/shop-summary';
 
 export interface BoardMenu {
   id: number;
@@ -91,27 +99,6 @@ export interface UnmatchedTransaction {
   referenceCode: string | null;
 }
 
-export interface DishSummary {
-  menuItemId: number;
-  dishName: string;
-  qty: number;
-  /** Tiền của món đó (đồng). */
-  total: number;
-}
-
-/**
- * Đơn đã trả bằng tiền thật: tính vào tin gửi quán và số liệu đầu trang. Đơn có tiền giả lập
- * (thử trên prod) không tính, để quán không nấu suất chưa ai trả.
- */
-function isRealPaid(order: BoardOrder): boolean {
-  return order.status === 'paid' && !order.isSimulated;
-}
-
-/** Số đơn "đã trả" bằng tiền giả lập, để giao diện nói rõ là không tính. */
-export function simulatedPaidCount(orders: readonly BoardOrder[]): number {
-  return orders.filter((order) => order.status === 'paid' && order.isSimulated).length;
-}
-
 /** Đơn còn chờ thanh toán và chưa quá hạn: có thể còn thành đơn đã trả. */
 function isOpenPending(order: BoardOrder, now: Date): boolean {
   return order.status === 'pending_payment' && Date.parse(order.paymentExpiresAt) > now.getTime();
@@ -120,39 +107,6 @@ function isOpenPending(order: BoardOrder, now: Date): boolean {
 /** Số đơn còn chờ thanh toán chưa quá hạn: tin gửi quán chưa tính, có thể còn tăng. */
 export function openPendingCount(orders: readonly BoardOrder[], now: Date): number {
   return orders.filter((order) => isOpenPending(order, now)).length;
-}
-
-/**
- * Tổng suất và tiền theo món của các đơn đã trả bằng tiền thật (tab "Gửi quán"), nhiều suất
- * nhất trước. Cùng điều kiện với view `menu_item_summary`, trừ đơn giả lập.
- */
-export function dishSummary(orders: readonly BoardOrder[]): DishSummary[] {
-  const byItem = new Map<number, DishSummary>();
-  for (const order of orders) {
-    if (!isRealPaid(order)) continue;
-    for (const line of order.lines) {
-      const current = byItem.get(line.menuItemId);
-      byItem.set(line.menuItemId, {
-        menuItemId: line.menuItemId,
-        dishName: line.dishName,
-        qty: (current?.qty ?? 0) + line.qty,
-        total: (current?.total ?? 0) + line.qty * line.unitPrice,
-      });
-    }
-  }
-  return [...byItem.values()].sort(
-    (a, b) => b.qty - a.qty || a.dishName.localeCompare(b.dishName, 'vi'),
-  );
-}
-
-/** Tin nhắn dán Zalo/Discord gửi quán: ngày, từng món x số suất, tổng suất. */
-export function shopMessage(menuDate: string, summary: readonly DishSummary[]): string {
-  const portions = summary.reduce((sum, dish) => sum + dish.qty, 0);
-  return [
-    `Cơm trưa ${formatVnDayLabel(menuDate)}:`,
-    ...summary.map((dish) => `- ${dish.dishName} x${dish.qty}`),
-    `Tổng: ${portions} suất`,
-  ].join('\n');
 }
 
 /** Số liệu đầu trang, chỉ tính đơn đã trả bằng tiền thật. */
@@ -205,16 +159,6 @@ export function deliveryState(
 export function canAdminCancel(order: Pick<BoardOrder, 'status'>): boolean {
   return order.status === 'pending_payment' || order.status === 'paid';
 }
-
-export const REFUND_REASON_LABELS: Readonly<Record<RefundReason, string>> = {
-  user_cancel: 'Người đặt hủy đơn',
-  admin_cancel: 'Admin hủy đơn',
-  late_payment: 'Tiền về sau khi đơn hết hạn',
-  duplicate_payment: 'Chuyển trùng',
-  overpaid: 'Chuyển thừa',
-  underpaid_expired: 'Chuyển thiếu rồi hết hạn',
-  manual: 'Hoàn tay (giao dịch không khớp)',
-};
 
 export interface RefundTarget {
   account: RefundAccount;

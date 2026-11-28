@@ -4,9 +4,15 @@ import type { SepayPayload } from '../lib/sepay-payload';
 import { postToDiscord } from './discord';
 import type { AdminDb } from './supabase';
 
-/** Kết quả hàm apply_bank_transaction (migration 001, PLAN mục 11.2). */
+/** Kết quả hàm apply_bank_transaction (migration 001, 013; PLAN mục 11.2, 12). */
 export type BankTransactionResult =
-  'matched' | 'underpaid' | 'late_payment' | 'duplicate_payment' | 'no_order' | 'duplicate';
+  | 'matched'
+  | 'underpaid'
+  | 'late_payment'
+  | 'duplicate_payment'
+  | 'no_order'
+  | 'duplicate'
+  | 'duplicate_suspect';
 
 /** Số tài khoản nhận tiền trong Cài đặt (rỗng = chưa cấu hình). Chỉ nằm một nơi (PLAN mục 7). */
 export async function readShopAccountNo(db: AdminDb): Promise<string> {

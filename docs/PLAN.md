@@ -434,6 +434,31 @@ Một lịch duy nhất `*/5 * * * *` (UTC). Handler `scheduled()` quy đổi sa
 
 Bước 1 đã chạy từ Phase 5 (Baro duyệt làm sớm, `src/worker/services/scheduled.ts`) để đơn thử không giữ suất mãi và không chặn "1 đơn chờ/người"; bước 2–4 làm ở Phase 9.
 
+**Cách làm ở Phase 9** (thay cho các bước 2–4 ở trên; migration `013_cron_jobs.sql`, `src/worker/services/scheduled.ts`):
+
+- Mỗi bước chạy riêng: một bước lỗi không chặn các bước sau, nhưng cả lượt vẫn báo thất bại trong log.
+- Dữ liệu cần báo được "nhận" trong database trước (mỗi thứ đúng một lần, kể cả khi hai lượt cron chồng nhau), rồi mới gửi Discord.
+  - Chưa cấu hình webhook thì không nhận gì: cấu hình xong vẫn báo được.
+  - Gửi không được thì trả lại (`release_cron_claims`) để lượt sau gửi lại.
+- **Chốt mâm** gồm hai bước: `close_due_menus()` đổi trạng thái, rồi `claim_closing_announcements()` báo (cột `daily_menus.closing_announced_at`). Lỗi đọc dữ liệu hay Discord sau khi chốt thì lượt sau báo lại. Chỉ báo cho mâm **hôm nay**; menu ngày cũ còn sót thì chốt lặng lẽ.
+  - `#com-admin` bảng gửi quán trước, bỏ đơn giả lập. Logic bảng gửi quán ở `src/shared/shop-summary.ts`, dùng chung với trang admin.
+  - Bảng gửi quán tới admin rồi mới gửi `#com-trua` "Đã chốt mâm" kèm số suất trả bằng tiền thật; không ai đặt thì không gửi.
+- **Nhắc chốt:** `claim_closing_reminders()` chọn mâm hôm nay còn 5–15 phút tới giờ chốt THẬT (theo Cài đặt, không cố định 09:45), mỗi mâm một lần; tin ghi "Còn N phút".
+- **Cần hoàn tiền:** `claim_new_refunds(10)` → gộp thành một tin `#com-admin` (cột mới `refunds.notified_at`).
+- **Đối soát** (Baro chọn phương án B, 28/11/2026):
+  - Đọc giao dịch tiền vào 2 giờ gần nhất của **mọi** tài khoản trong SePay (`GET my.sepay.vn/userapi/transactions/list`, token `SEPAY_API_TOKEN`).
+  - Giao dịch của tài khoản quán (số tài khoản hoặc VA trong Cài đặt) mà database chưa có → `reconcile_bank_transaction`, tối đa 10 mỗi lượt → một tin `#com-admin`.
+  - Tài liệu SePay không nói id của API trùng id của webhook, nên cùng một giao dịch có thể mang hai id. Lớp chặn trùng nằm trong `apply_bank_transaction` (013), dùng chung cho cả webhook và đối soát:
+    - khoá theo số tiền để hai đường không ghi song song;
+    - giao dịch từ **nguồn khác** (webhook ↔ đối soát) mà cùng số tiền và cùng mã tham chiếu hoặc cùng giờ ngân hàng với một giao dịch đã ghi thì coi là nghi trùng, KHÔNG ghi;
+    - giao dịch nghi trùng lưu vào `bank_transaction_suspects` và báo `#com-admin` một lần;
+    - cùng nguồn thì không coi là trùng (hai khoản thật cùng tiền, cùng giây qua webhook vẫn được ghi).
+  - Tiền mang mã đơn có thật vào tài khoản KHÁC Cài đặt → cảnh báo `#com-admin` một lần mỗi giao dịch, chỉ hiện 4 số cuối tài khoản (bảng `sepay_foreign_alerts` chỉ lưu id). Không lưu gì khác của tài khoản lạ.
+  - SePay trả 429 thì bỏ lượt; thiếu token hoặc chưa điền tài khoản nhận tiền thì bỏ qua và ghi cảnh báo.
+  - Mỗi giao dịch xử lý riêng: một giao dịch lỗi không chặn các giao dịch sau.
+  - Tài khoản khác chỉ được kiểm tra kỹ khi nội dung có dạng mã đơn (giới hạn CPU của Worker).
+  - Chưa có trang admin xem `bank_transaction_suspects`: tạm xem qua tin Discord và Supabase. Phase 10 xem lại nếu thật sự có giao dịch nghi trùng.
+
 Cron chạm DB mỗi 5 phút nên project Supabase không bị pause vì thiếu activity. Giới hạn free: 10 ms CPU, 50 subrequest mỗi lần chạy — giữ số lần gọi API trong một lần cron thấp.
 
 ---
@@ -452,6 +477,8 @@ Gửi bằng `fetch(webhookUrl, { method: 'POST', body: JSON.stringify({ content
 | Đơn đã trả | `#com-admin` | `✅ CMA7K2Q9 · Lan Nguyễn · 3 suất · 124.000đ` |
 | Giao dịch không khớp | `#com-admin` | `⚠️ Giao dịch không khớp đơn: 45.000đ · nội dung "tien com" · vào Admin › Giao dịch chưa khớp` |
 | Cần hoàn tiền | `#com-admin` | `↩️ Cần hoàn 124.000đ cho Lan Nguyễn (lý do: hủy đơn CMA7K2Q9)` |
+| Đối soát bù giao dịch | `#com-admin` | `🔎 Đối soát SePay: N giao dịch webhook chưa ghi nhận` + mỗi giao dịch một dòng (kể cả giao dịch nghi trùng, không ghi) |
+| Tiền vào nhầm tài khoản | `#com-admin` | `⚠️ Có N khoản mang mã đơn chuyển vào tài khoản •••• 1234, không phải tài khoản nhận tiền trong Cài đặt` |
 
 ---
 
@@ -828,11 +855,20 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 9 — Cron & đối soát
 
-- [ ] `scheduled()` theo mục 12; Discord 9:45 / chốt / tổng hợp gửi quán; đối soát SePay API.
-- [ ] Tin `#com-admin` "↩️ Cần hoàn ..." (mục 13), dời từ Phase 8: dòng hoàn sinh ở nhiều chỗ trong database (webhook tiền về muộn/trùng/thừa, người dùng hủy, admin hủy, cron hết hạn khi chuyển thiếu) nên cron gửi gộp các dòng hoàn mới thay vì gắn vào từng đường. Trước đó admin xem số việc tồn ở thanh bên.
-- [ ] Đối soát **bắt buộc có trước go-live** (review bảo mật Phase 6): webhook có vài đường làm mất giao dịch thật mà không ghi gì (Cài đặt gõ sai số tài khoản → bị bỏ qua và đã trả thành công cho SePay; payload đã ký nhưng sai dạng → 400; SePay hết lượt gửi lại). Đối soát so giao dịch tiền vào của tài khoản quán trên SePay API với `bank_transactions` và bù phần thiếu.
+- [x] `scheduled()` theo mục 12; Discord 9:45 / chốt / tổng hợp gửi quán; đối soát SePay API. Nhắc chốt bám giờ chốt thật (5–15 phút trước), không cố định 09:45. Migration 013.
+- [x] Tin `#com-admin` "↩️ Cần hoàn ..." (mục 13), dời từ Phase 8: dòng hoàn sinh ở nhiều chỗ trong database (webhook tiền về muộn/trùng/thừa, người dùng hủy, admin hủy, cron hết hạn khi chuyển thiếu) nên cron gửi gộp các dòng hoàn mới thay vì gắn vào từng đường. Trước đó admin xem số việc tồn ở thanh bên.
+- [x] Đối soát **bắt buộc có trước go-live** (review bảo mật Phase 6), phương án B (đọc mọi tài khoản, cảnh báo tiền mang mã đơn vào tài khoản khác Cài đặt). Còn phải chạy thử thật theo "Xong khi" sau khi đặt `SEPAY_API_TOKEN` và webhook Discord: webhook có vài đường làm mất giao dịch thật mà không ghi gì (Cài đặt gõ sai số tài khoản → bị bỏ qua và đã trả thành công cho SePay; payload đã ký nhưng sai dạng → 400; SePay hết lượt gửi lại). Đối soát so giao dịch tiền vào của tài khoản quán trên SePay API với `bank_transactions` và bù phần thiếu.
 
 **Xong khi:** đặt `closes_at` về quá khứ → trong ≤5 phút menu chốt, tin Discord đúng; xoá 1 dòng `bank_transactions` → cron đối soát bù lại.
+
+Cách thử phần đối soát (Baro duyệt 28/11/2026): **không** xoá dòng đã khớp đơn, vì bù lại sẽ thành "chuyển trùng" và tạo dòng hoàn nhầm.
+
+1. Chuyển thật một khoản nhỏ không ghi mã đơn.
+2. Xoá dòng đó.
+3. Trong ≤ 15 phút cron phải bù lại.
+4. Dọn bằng nút "Bỏ qua".
+
+Lần thử này cũng cho biết id của SePay API có trùng id của webhook không. Nếu khác, cron chỉ ghi log "nghi trùng" chứ không ghi đè.
 
 ### Phase 10 — Hoàn thiện & go-live
 

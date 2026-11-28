@@ -123,6 +123,10 @@ export function createWebhookRoutes(getDb: GetAdminDb) {
     }
 
     const result = await applyBankTransaction(db, json as Json);
+    if (result === 'duplicate_suspect') {
+      // Đã lưu riêng (bank_transaction_suspects); trả thành công để SePay thôi gửi lại.
+      console.warn(`Webhook SePay: giao dịch ${payload.id} nghi trùng giao dịch đối soát đã ghi.`);
+    }
     if (result !== 'duplicate') runInBackground(c, announcePayment(db, c.env, payload, result));
     return acknowledge(c);
   });

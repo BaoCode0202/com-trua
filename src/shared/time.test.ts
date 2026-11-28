@@ -2,11 +2,19 @@ import { describe, expect, test } from 'vitest';
 import {
   addDays,
   formatVnClock,
+  formatVnDateTime,
   formatVnDayLabel,
   formatVnShortDate,
   isDateString,
   vnDateOf,
 } from './time';
+
+describe('formatVnDateTime', () => {
+  test('writes Vietnam time the way SePay does, crossing midnight correctly', () => {
+    expect(formatVnDateTime(new Date('2026-11-30T01:05:09Z'))).toBe('2026-11-30 08:05:09');
+    expect(formatVnDateTime(new Date('2026-11-30T17:00:00Z'))).toBe('2026-12-01 00:00:00');
+  });
+});
 
 describe('vnDateOf (ngày theo giờ Việt Nam)', () => {
   test('uses the Vietnam calendar day, not the UTC one', () => {

@@ -3,6 +3,31 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      bank_transaction_suspects: {
+        Row: {
+          created_at: string;
+          raw: NonNullable<Json>;
+          sepay_id: number;
+          source: string;
+          suspected_of: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          raw: NonNullable<Json>;
+          sepay_id: number;
+          source: string;
+          suspected_of: number;
+        };
+        Update: {
+          created_at?: string;
+          raw?: NonNullable<Json>;
+          sepay_id?: number;
+          source?: string;
+          suspected_of?: number;
+        };
+        Relationships: [];
+      };
       bank_transactions: {
         Row: {
           admin_note: string | null;
@@ -107,32 +132,38 @@ export type Database = {
         Row: {
           closed_at: string | null;
           closes_at: string;
+          closing_announced_at: string | null;
           created_at: string;
           delivered_at: string | null;
           id: number;
           menu_date: string;
           published_at: string | null;
+          reminder_sent_at: string | null;
           status: Database['public']['Enums']['menu_status'];
         };
         ComputedFields: never;
         Insert: {
           closed_at?: string | null;
           closes_at: string;
+          closing_announced_at?: string | null;
           created_at?: string;
           delivered_at?: string | null;
           id?: never;
           menu_date: string;
           published_at?: string | null;
+          reminder_sent_at?: string | null;
           status?: Database['public']['Enums']['menu_status'];
         };
         Update: {
           closed_at?: string | null;
           closes_at?: string;
+          closing_announced_at?: string | null;
           created_at?: string;
           delivered_at?: string | null;
           id?: never;
           menu_date?: string;
           published_at?: string | null;
+          reminder_sent_at?: string | null;
           status?: Database['public']['Enums']['menu_status'];
         };
         Relationships: [];
@@ -320,6 +351,7 @@ export type Database = {
           done_at: string | null;
           id: number;
           note: string | null;
+          notified_at: string | null;
           order_id: string | null;
           reason: Database['public']['Enums']['refund_reason'];
           status: Database['public']['Enums']['refund_status'];
@@ -336,6 +368,7 @@ export type Database = {
           done_at?: string | null;
           id?: never;
           note?: string | null;
+          notified_at?: string | null;
           order_id?: string | null;
           reason: Database['public']['Enums']['refund_reason'];
           status?: Database['public']['Enums']['refund_status'];
@@ -351,6 +384,7 @@ export type Database = {
           done_at?: string | null;
           id?: never;
           note?: string | null;
+          notified_at?: string | null;
           order_id?: string | null;
           reason?: Database['public']['Enums']['refund_reason'];
           status?: Database['public']['Enums']['refund_status'];
@@ -382,6 +416,22 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      sepay_foreign_alerts: {
+        Row: {
+          created_at: string;
+          sepay_id: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          sepay_id: number;
+        };
+        Update: {
+          created_at?: string;
+          sepay_id?: number;
+        };
+        Relationships: [];
       };
       settings: {
         Row: {
@@ -524,16 +574,72 @@ export type Database = {
           isSetofReturn: false;
         };
       };
-      close_due_menus: {
+      claim_closing_announcements: {
         Args: Record<PropertyKey, never>;
         Returns: {
           closed_at: string | null;
           closes_at: string;
+          closing_announced_at: string | null;
           created_at: string;
           delivered_at: string | null;
           id: number;
           menu_date: string;
           published_at: string | null;
+          reminder_sent_at: string | null;
+          status: Database['public']['Enums']['menu_status'];
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'daily_menus';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      claim_closing_reminders: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          closed_at: string | null;
+          closes_at: string;
+          closing_announced_at: string | null;
+          created_at: string;
+          delivered_at: string | null;
+          id: number;
+          menu_date: string;
+          published_at: string | null;
+          reminder_sent_at: string | null;
+          status: Database['public']['Enums']['menu_status'];
+        }[];
+        SetofOptions: {
+          from: '*';
+          to: 'daily_menus';
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      claim_foreign_account_alerts: { Args: { p_ids: number[] }; Returns: number[] };
+      claim_new_refunds: {
+        Args: { p_limit: number };
+        Returns: {
+          amount: number;
+          customer_name: string;
+          id: number;
+          is_simulated: boolean;
+          order_code: string;
+          reason: Database['public']['Enums']['refund_reason'];
+        }[];
+      };
+      close_due_menus: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          closed_at: string | null;
+          closes_at: string;
+          closing_announced_at: string | null;
+          created_at: string;
+          delivered_at: string | null;
+          id: number;
+          menu_date: string;
+          published_at: string | null;
+          reminder_sent_at: string | null;
           status: Database['public']['Enums']['menu_status'];
         }[];
         SetofOptions: {
@@ -548,11 +654,13 @@ export type Database = {
         Returns: {
           closed_at: string | null;
           closes_at: string;
+          closing_announced_at: string | null;
           created_at: string;
           delivered_at: string | null;
           id: number;
           menu_date: string;
           published_at: string | null;
+          reminder_sent_at: string | null;
           status: Database['public']['Enums']['menu_status'];
         };
         SetofOptions: {
@@ -648,16 +756,19 @@ export type Database = {
         };
       };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      known_sepay_ids: { Args: { p_ids: number[] }; Returns: number[] };
       mark_menu_delivered: {
         Args: { p_menu_id: number };
         Returns: {
           closed_at: string | null;
           closes_at: string;
+          closing_announced_at: string | null;
           created_at: string;
           delivered_at: string | null;
           id: number;
           menu_date: string;
           published_at: string | null;
+          reminder_sent_at: string | null;
           status: Database['public']['Enums']['menu_status'];
         };
         SetofOptions: {
@@ -676,6 +787,7 @@ export type Database = {
           done_at: string | null;
           id: number;
           note: string | null;
+          notified_at: string | null;
           order_id: string | null;
           reason: Database['public']['Enums']['refund_reason'];
           status: Database['public']['Enums']['refund_status'];
@@ -696,11 +808,13 @@ export type Database = {
         Returns: {
           closed_at: string | null;
           closes_at: string;
+          closing_announced_at: string | null;
           created_at: string;
           delivered_at: string | null;
           id: number;
           menu_date: string;
           published_at: string | null;
+          reminder_sent_at: string | null;
           status: Database['public']['Enums']['menu_status'];
         };
         SetofOptions: {
@@ -721,6 +835,13 @@ export type Database = {
         };
         Returns: undefined;
       };
+      reconcile_bank_transaction: {
+        Args: { p: Json };
+        Returns: {
+          order_code: string;
+          result: string;
+        }[];
+      };
       refund_unmatched_transaction: {
         Args: {
           p_account_name: string;
@@ -736,6 +857,7 @@ export type Database = {
           done_at: string | null;
           id: number;
           note: string | null;
+          notified_at: string | null;
           order_id: string | null;
           reason: Database['public']['Enums']['refund_reason'];
           status: Database['public']['Enums']['refund_status'];
@@ -761,6 +883,7 @@ export type Database = {
         };
         Returns: number;
       };
+      release_cron_claims: { Args: { p_ids: number[]; p_kind: string }; Returns: undefined };
       release_quota: { Args: { p_order_id: string }; Returns: undefined };
     };
     Enums: {

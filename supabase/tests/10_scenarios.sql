@@ -594,6 +594,117 @@ select case when has_function_privilege('authenticated', 'ignore_unmatched_trans
               or not has_function_privilege('service_role', 'ignore_unmatched_transaction(bigint,text)', 'execute')
   then 'FAIL 16z' else 'OK 16z chỉ Worker gọi được ignore_unmatched_transaction' end;
 
+-- 17. Cron (migration 013)
+-- 17a. Nhắc chốt: mâm hôm nay còn 5–15 phút, mỗi mâm một lần
+update daily_menus set status = 'published', closes_at = now() + interval '10 minutes', reminder_sent_at = null where id = :m16;
+update daily_menus set status = 'published', closes_at = now() + interval '10 minutes' where menu_date = '2099-07-01';
+select count(*) as n17a, bool_and(id = :m16) as only_today17a from claim_closing_reminders() \gset
+select count(*) as n17a2 from claim_closing_reminders() \gset
+select case when :n17a = 1 and :'only_today17a' and :n17a2 = 0
+  then 'OK 17a nhắc chốt mâm hôm nay đúng một lần' else 'FAIL 17a' end;
+update daily_menus set closes_at = now() + interval '20 minutes', reminder_sent_at = null where id = :m16;
+select count(*) as n17b from claim_closing_reminders() \gset
+update daily_menus set closes_at = now() + interval '3 minutes' where id = :m16;
+select count(*) as n17b2 from claim_closing_reminders() \gset
+update daily_menus set closes_at = now() + interval '10 minutes' where id = :m16;
+select release_cron_claims('reminder', array[:m16]::bigint[]) \gset
+select count(*) as n17b3 from claim_closing_reminders() \gset
+select case when :n17b = 0 and :n17b2 = 0 and :n17b3 = 1
+  then 'OK 17b ngoài cửa sổ 5–15 phút thì không nhắc; trả lại thì nhắc lại được' else 'FAIL 17b' end;
+-- 17a3. Báo đã chốt: mâm hôm nay đã chốt, mỗi mâm một lần; trả lại thì báo lại được
+update daily_menus set status = 'closed', closing_announced_at = null where id = :m16;
+update daily_menus set status = 'closed' where menu_date = '2099-07-01';
+select count(*) as n17ca, bool_and(id = :m16) as only17ca from claim_closing_announcements() \gset
+select count(*) as n17ca2 from claim_closing_announcements() \gset
+select release_cron_claims('closing', array[:m16]::bigint[]) \gset
+select count(*) as n17ca3 from claim_closing_announcements() \gset
+select case when :n17ca = 1 and :'only17ca' and :n17ca2 = 0 and :n17ca3 = 1
+  then 'OK 17a3 báo chốt mâm hôm nay một lần, trả lại thì báo lại' else 'FAIL 17a3' end;
+-- 17c. Báo dòng hoàn mới: mỗi dòng một lần, có giới hạn mỗi lượt, đánh dấu giả lập, trả lại được
+select apply_bank_transaction(jsonb_build_object('id', -1701, 'transferAmount', 15017,
+  'content', 'thu gia lap', 'transactionDate', :'tx_now')) as r17c \gset
+select reason from refund_unmatched_transaction(-1701, '970422', '0123456789', 'NGUOI THU', null) \gset
+select count(*) as pend17c from refunds where status = 'pending' and notified_at is null \gset
+select count(*) as n17c from claim_new_refunds(1) \gset
+select count(*) as n17c2, bool_and(order_code is not null and customer_name is not null) filter (where reason <> 'manual') as named17c,
+       bool_or(is_simulated) filter (where amount = 15017 and reason = 'manual') as sim17c
+  from claim_new_refunds(1000) \gset
+select count(*) as n17c3 from claim_new_refunds(1000) \gset
+select release_cron_claims('refund', array(select id from refunds where status = 'pending')) \gset
+select count(*) as n17c0 from claim_new_refunds(0) \gset
+select count(*) as n17c4 from claim_new_refunds(1000) \gset
+select case when :n17c = 1 and :n17c2 = :pend17c - 1 and :n17c3 = 0 and :'named17c' and :'sim17c'
+             and :n17c0 = 0 and :n17c4 = :pend17c
+  then 'OK 17c báo dòng hoàn mới một lần, kèm mã đơn, tên, cờ giả lập; trả lại thì báo lại' else 'FAIL 17c' end;
+-- 17d. Đối soát: trùng id bỏ qua; KHÁC NGUỒN, khác id mà cùng tiền + cùng mã tham chiếu/giờ ngân hàng thì
+--      nghi trùng (không ghi, lưu riêng); cùng nguồn thì không coi là trùng
+select apply_bank_transaction(jsonb_build_object('id', 1701, 'transferAmount', 30017,
+  'content', 'chuyen tien', 'referenceCode', 'FT1701', 'transactionDate', :'tx_now')) as r17d \gset
+select result as d17d from reconcile_bank_transaction(jsonb_build_object('id', 1303, 'transferAmount', 45000,
+  'content', 'tien com cmzzzzzz', 'transactionDate', :'tx_now')) \gset
+select result as s17d from reconcile_bank_transaction(jsonb_build_object('id', 1702, 'transferAmount', 30017,
+  'content', 'chuyen tien', 'referenceCode', 'FT1701', 'transactionDate', '2026-01-01 08:00:00')) \gset
+select result as s17d2 from reconcile_bank_transaction(jsonb_build_object('id', 1703, 'transferAmount', 30017,
+  'content', 'khac', 'transactionDate', :'tx_now')) \gset
+select result as s17d3 from reconcile_bank_transaction(jsonb_build_object('id', 1702, 'transferAmount', 30017,
+  'content', 'chuyen tien', 'referenceCode', 'FT1701', 'transactionDate', '2026-01-01 08:00:00')) \gset
+select apply_bank_transaction(jsonb_build_object('id', 1708, 'transferAmount', 30017,
+  'content', 'nguoi khac cung luc', 'transactionDate', :'tx_now')) as w17d \gset
+select result as k17d from reconcile_bank_transaction(jsonb_build_object('id', 1709, 'transferAmount', 30017,
+  'content', 'khoan khac', 'referenceCode', 'FT1709', 'transactionDate', '2026-01-02 08:00:00')) \gset
+select count(*) as known17d from known_sepay_ids(array[1701, 1702, 1703, 1708, 1709, 9999]::bigint[]) \gset
+select case when :'d17d' = 'duplicate' and :'s17d' = 'duplicate_suspect' and :'s17d2' = 'duplicate_suspect'
+             and :'s17d3' = 'duplicate' and :'w17d' = 'no_order' and :'k17d' = 'no_order' and :known17d = 5
+             and not exists (select 1 from bank_transactions where sepay_id in (1702, 1703))
+             and (select count(*) = 2 and bool_and(suspected_of = 1701 and source = 'reconcile')
+                    from bank_transaction_suspects where sepay_id in (1702, 1703))
+  then 'OK 17d đối soát không ghi trùng, lưu riêng giao dịch nghi trùng, không chặn nhầm' else 'FAIL 17d' end;
+-- 17d2. Webhook gửi lại SAU KHI đối soát đã ghi cùng giao dịch dưới id khác: không ghi lần hai
+select result as r17d2 from reconcile_bank_transaction(jsonb_build_object('id', 1706, 'transferAmount', 33317,
+  'content', 'chuyen tien', 'referenceCode', 'FT1706', 'transactionDate', '2026-01-03 09:00:00')) \gset
+select apply_bank_transaction(jsonb_build_object('id', 1707, 'transferAmount', 33317,
+  'content', 'chuyen tien', 'referenceCode', 'FT1706', 'transactionDate', '2026-01-03 09:00:00')) as w17d2 \gset
+select apply_bank_transaction(jsonb_build_object('id', 1707, 'transferAmount', 33317,
+  'content', 'chuyen tien', 'referenceCode', 'FT1706', 'transactionDate', '2026-01-03 09:00:00')) as w17d3 \gset
+select case when :'r17d2' = 'no_order' and :'w17d2' = 'duplicate_suspect' and :'w17d3' = 'duplicate'
+             and not exists (select 1 from bank_transactions where sepay_id = 1707)
+             and (select source = 'webhook' and suspected_of = 1706 from bank_transaction_suspects where sepay_id = 1707)
+  then 'OK 17d2 webhook tới sau đối soát (khác id) không cộng tiền lần hai' else 'FAIL 17d2' end;
+-- 17e. Đối soát giao dịch còn thiếu: đi qua apply_bank_transaction, ghi nguồn reconcile, trả mã đơn đã khớp
+select code as c17e from orders where status in ('cancelled', 'expired') order by created_at limit 1 \gset
+select result as r17e, order_code as oc17e from reconcile_bank_transaction(jsonb_build_object('id', 1704,
+  'transferAmount', 21017, 'content', 'com ' || :'c17e', 'transactionDate', :'tx_now')) \gset
+select result as r17e2, coalesce(order_code, '') as oc17e2 from reconcile_bank_transaction(jsonb_build_object('id', 1705,
+  'transferAmount', 22017, 'content', 'khong ma', 'transactionDate', :'tx_now', 'source', 'webhook')) \gset
+select case when :'r17e' = 'late_payment' and :'oc17e' = :'c17e' and :'r17e2' = 'no_order' and :'oc17e2' = ''
+             and (select raw->>'source' = 'reconcile' from bank_transactions where sepay_id = 1705)
+  then 'OK 17e đối soát ghi giao dịch thiếu (luôn là nguồn reconcile), trả mã đơn đã khớp' else 'FAIL 17e' end;
+-- 17f. Cảnh báo "vào nhầm tài khoản": mỗi giao dịch một lần; trả lại thì cảnh báo lại
+select count(*) as n17f from claim_foreign_account_alerts(array[1801, 1802, 1801]::bigint[]) \gset
+select array_agg(x) as a17f from claim_foreign_account_alerts(array[1802, 1803]::bigint[]) as x \gset
+select release_cron_claims('foreign_alert', array[1803]::bigint[]) \gset
+select count(*) as n17f2 from claim_foreign_account_alerts(array[1803]::bigint[]) \gset
+select case when :n17f = 2 and :'a17f' = '{1803}' and :n17f2 = 1
+  then 'OK 17f cảnh báo vào nhầm tài khoản mỗi giao dịch một lần' else 'FAIL 17f' end;
+do $$ begin perform release_cron_claims('khac', array[1]::bigint[]); raise exception 'FAIL 17f2';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 17f2 loại việc lạ bị từ chối: %', sqlerrm; end $$;
+-- 17g. Chỉ Worker gọi được các hàm cron; người dùng không đọc được bảng mới
+select case when exists (
+         select 1 from unnest(array['anon', 'authenticated']) as r(role_name),
+                       unnest(array['claim_closing_reminders()', 'claim_closing_announcements()',
+                                    'claim_new_refunds(integer)', 'apply_bank_transaction(jsonb)',
+                                    'reconcile_bank_transaction(jsonb)', 'known_sepay_ids(bigint[])',
+                                    'claim_foreign_account_alerts(bigint[])',
+                                    'release_cron_claims(text,bigint[])']) as f(fn)
+          where has_function_privilege(r.role_name, f.fn, 'execute'))
+              or exists (
+         select 1 from unnest(array['anon', 'authenticated']) as r(role_name),
+                       unnest(array['sepay_foreign_alerts', 'bank_transaction_suspects']) as t(tbl)
+          where has_table_privilege(r.role_name, t.tbl, 'select'))
+              or not has_function_privilege('service_role', 'reconcile_bank_transaction(jsonb)', 'execute')
+              or not has_function_privilege('service_role', 'release_cron_claims(text,bigint[])', 'execute')
+  then 'FAIL 17g' else 'OK 17g chỉ Worker gọi được các hàm cron' end;
+
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';
 select id, status from close_due_menus();

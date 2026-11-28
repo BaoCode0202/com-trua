@@ -9,7 +9,7 @@ const MORE_ITEMS_LINE = '• … và còn nữa';
 const MARKDOWN_CHARACTERS = /([\\*_~`|>[\]()#@:<])/g;
 
 /** Tên món do admin gõ: thoát ký tự định dạng để Discord hiện đúng chữ. */
-function escapeDiscordMarkdown(text: string): string {
+export function escapeDiscordMarkdown(text: string): string {
   return text.replace(MARKDOWN_CHARACTERS, '\\$1');
 }
 
@@ -52,7 +52,7 @@ const WHITESPACE_RUN = /\s+/g;
 const BACKTICK = /`/g;
 
 export type PaymentResult =
-  'matched' | 'underpaid' | 'late_payment' | 'duplicate_payment' | 'no_order';
+  'matched' | 'underpaid' | 'late_payment' | 'duplicate_payment' | 'no_order' | 'duplicate_suspect';
 
 export interface PaymentMessageInput {
   amount: number;
@@ -70,6 +70,9 @@ const PAYMENT_HEADLINES: Readonly<Record<PaymentResult, string>> = {
   late_payment: '⏰ **Tiền về muộn** (đơn đã hết hạn hoặc bị hủy) · cần hoàn',
   duplicate_payment: '🔁 **Chuyển trùng** (đơn đã trả rồi) · cần hoàn',
   no_order: '❓ **Tiền vào không khớp đơn nào** · vào trang admin gán tay',
+  // Đối soát đã ghi một giao dịch cùng tiền, cùng mã tham chiếu/giờ ngân hàng nhưng khác id
+  // (migration 013): không ghi lần hai để khỏi cộng tiền hai lần.
+  duplicate_suspect: '🧐 **Nghi trùng giao dịch đối soát đã ghi** · KHÔNG ghi, kiểm tra lại',
 };
 
 function truncate(text: string, limit: number): string {
