@@ -1,0 +1,7 @@
+// Đường dẫn các trang của một đơn (PLAN mục 15).
+
+export const ORDER_PAY_ROUTE = '/orders/:orderId/pay';
+
+export function orderPayPath(orderId: string): string {
+  return `/orders/${encodeURIComponent(orderId)}/pay`;
+}

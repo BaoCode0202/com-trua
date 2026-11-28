@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import worker, { app } from './index';
 
 describe('GET /api/health', () => {
@@ -32,8 +32,20 @@ describe('worker default export', () => {
     expect(res.status).toBe(200);
   });
 
-  test('has a scheduled handler so the declared cron trigger does not fail', () => {
-    // Act + Assert
-    expect(() => worker.scheduled()).not.toThrow();
+  test('hands the cron job to waitUntil, and a missing config fails that run, not the handler', async () => {
+    // Arrange
+    const waitUntil = vi.fn();
+    const ctx = {
+      waitUntil,
+      passThroughOnException: () => {},
+      props: {},
+    } as unknown as ExecutionContext;
+
+    // Act
+    worker.scheduled({} as ScheduledController, {} as Env, ctx);
+
+    // Assert
+    expect(waitUntil).toHaveBeenCalledTimes(1);
+    await expect(waitUntil.mock.calls[0]?.[0]).rejects.toThrow('Thiếu SUPABASE_URL');
   });
 });

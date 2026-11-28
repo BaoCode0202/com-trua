@@ -73,3 +73,27 @@ export function formatVnClock(instant: string | Date): string {
   );
   return `${partValue(parts, 'hour')}:${partValue(parts, 'minute')}`;
 }
+
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+
+/**
+ * Khoảng thời gian Postgres trả về → số phút: "00:15:00" hoặc "15 minutes" → 15, "1 day" → 1440.
+ * Dạng lạ (số âm, ISO "PT15M"...) trả NaN: không đoán, để nơi gọi tự xử lý.
+ */
+export function intervalToMinutes(interval: string): number {
+  let rest = interval.trim().replace(/^@\s*/, '');
+  let minutes = 0;
+  const days = /^(\d+)\s+days?(?:\s+|$)/.exec(rest);
+  if (days) {
+    minutes += Number(days[1]) * MINUTES_PER_DAY;
+    rest = rest.slice(days[0].length);
+  }
+  if (rest === '') return days ? minutes : Number.NaN;
+
+  const clock = /^(\d+):(\d{2}):(\d{2})(?:\.\d+)?$/.exec(rest);
+  if (clock) return minutes + Number(clock[1]) * MINUTES_PER_HOUR + Number(clock[2]);
+  const mins = /^(\d+)\s*min(?:ute)?s?$/.exec(rest);
+  if (mins) return minutes + Number(mins[1]);
+  return Number.NaN;
+}

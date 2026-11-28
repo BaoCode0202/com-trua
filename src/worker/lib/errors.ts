@@ -1,6 +1,6 @@
 import type { ErrorHandler, NotFoundHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import type { ApiFailure } from '@shared/api';
+import type { ApiErrorDetails, ApiFailure } from '@shared/api';
 import { ERROR_CODES, type ErrorCode } from '@shared/errors';
 
 const SERVER_ERROR_MIN_STATUS = 500;
@@ -22,11 +22,14 @@ function codeForStatus(status: number): ErrorCode {
  */
 export class BusinessError extends Error {
   readonly code: ErrorCode;
+  /** Thông tin thêm gửi kèm cho client, VD món vừa hết suất. */
+  readonly details: ApiErrorDetails | undefined;
 
-  constructor(code: ErrorCode) {
+  constructor(code: ErrorCode, details?: ApiErrorDetails) {
     super(code);
     this.name = 'BusinessError';
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -46,7 +49,9 @@ export const handleNotFound: NotFoundHandler = (c) => {
 
 export const handleError: ErrorHandler = (err, c) => {
   if (err instanceof BusinessError) {
-    const body: ApiFailure = { error: { code: err.code } };
+    const body: ApiFailure = {
+      error: err.details ? { code: err.code, details: err.details } : { code: err.code },
+    };
     return c.json(body, statusForBusinessError(err.code));
   }
 

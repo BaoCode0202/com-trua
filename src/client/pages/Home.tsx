@@ -1,9 +1,11 @@
-import { Link } from 'react-router';
-import { SongNuoc } from '@client/components/brand/SongNuoc';
-import { TranhTrangAn } from '@client/components/brand/TranhTrangAn';
+import { CartBar } from '@client/components/home/CartBar';
+import { CartPanel } from '@client/components/home/CartPanel';
+import { HomeHero } from '@client/components/home/HomeHero';
+import { MenuSection } from '@client/components/home/MenuSection';
+import { PendingOrderDialog } from '@client/components/home/PendingOrderDialog';
+import { SoldOutDialog } from '@client/components/home/SoldOutDialog';
+import { useHomePage, type HomePageModel } from '@client/components/home/useHomePage';
 import { PageShell } from '@client/components/layout/PageShell';
-import { SignOutButton } from '@client/components/SignOutButton';
-import { buttonVariants } from '@client/components/ui/button-variants';
 import { useAccountName } from '@client/hooks/useAccountName';
 import { useProfile } from '@client/hooks/useProfile';
 import { useSession } from '@client/hooks/useSession';
@@ -11,61 +13,85 @@ import { getGivenName } from '@client/lib/person-name';
 
 const EVERYONE = 'Cả nhà';
 
-// Trang giữ chỗ: ai cũng xem được (PLAN mục 15.2). Đã dùng khung, chữ và tranh của design system;
-// thẻ món, giỏ "Mâm của bạn" và đồng hồ chốt mâm làm ở Phase 5.
+function cartProps(model: HomePageModel) {
+  return {
+    phase: model.phase,
+    menu: model.menu,
+    settings: model.settings,
+    cart: model.cart,
+    isSubmitting: model.checkout.isSubmitting,
+    onSubmit: model.checkout.submit,
+  };
+}
+
+function CheckoutDialogs({ checkout, cart }: Pick<HomePageModel, 'checkout' | 'cart'>) {
+  const { dialog, closeDialog, submit } = checkout;
+  return (
+    <>
+      <SoldOutDialog
+        soldOut={dialog?.kind === 'sold-out' ? dialog : null}
+        cart={cart}
+        onClose={closeDialog}
+        onOrderAgain={() => {
+          closeDialog();
+          submit();
+        }}
+      />
+      <PendingOrderDialog open={dialog?.kind === 'pending-order'} onClose={closeDialog} />
+    </>
+  );
+}
+
+/**
+ * Trang "Mâm hôm nay" (PLAN mục 15.2, mockup NinhBinh và NinhBinhMobile): ai cũng xem và chọn món
+ * được; bấm "Đặt cơm thôi!" khi chưa đăng nhập thì mở hộp đăng nhập, đăng nhập xong tự đặt.
+ */
 export function HomePage() {
   const { status, session } = useSession();
   const profile = useProfile(session?.user.id);
   const accountName = useAccountName();
+  const model = useHomePage();
+  const { phase, menu, settings, items, isDesktop } = model;
 
   const isSignedIn = status === 'signed-in';
-  const isAdmin = isSignedIn && profile.data?.role === 'admin';
   // Lời chào gọi tên (từ đầu của họ tên, PLAN mục 14.5); chưa có tên thì chào chung "Cả nhà".
   const greetingName = (isSignedIn && getGivenName(accountName)) || EVERYONE;
+  const hasMenuToOrder = menu !== null && (phase === 'open' || phase === 'closed');
 
   return (
     <PageShell>
-      <main className="flex-1">
-        <section aria-labelledby="home-heading">
-          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-10 px-4 pt-6 pb-10 sm:px-6 sm:pt-[52px] sm:pb-14 lg:gap-14">
-            <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-3.5 sm:gap-[18px]">
-              <span className="-rotate-3 self-start font-hand text-[26px] leading-none text-son sm:text-[34px]">
-                {greetingName} ơi,
-              </span>
-              <h1
-                id="home-heading"
-                className="m-0 font-display text-(length:--type-hero) leading-none font-extrabold tracking-[-0.02em] text-balance"
-              >
-                Trưa nay{' '}
-                <span className="text-nui underline decoration-lua decoration-wavy decoration-[3px] underline-offset-8 sm:decoration-4 sm:underline-offset-[12px]">
-                  ăn gì
-                </span>{' '}
-                đấy?
-              </h1>
-              <p className="m-0 max-w-[520px] text-[14.5px] leading-normal text-pretty text-ink-soft sm:text-[19px] sm:leading-[1.6]">
-                Mâm cơm hôm nay sẽ hiện ở đây.
-              </p>
-
-              {isSignedIn && (
-                <div className="flex flex-wrap items-start gap-3.5 pt-2">
-                  {isAdmin && (
-                    <Link
-                      to="/admin"
-                      className={buttonVariants({ variant: 'primary', size: 'lg' })}
-                    >
-                      Vào trang admin
-                    </Link>
-                  )}
-                  <SignOutButton />
-                </div>
-              )}
-            </div>
-            <TranhTrangAn className="max-w-[540px] flex-[1_1_420px]" />
-          </div>
-          <SongNuoc />
-          <div className="h-[3px] bg-ink" />
-        </section>
+      <main className="flex flex-1 flex-col">
+        <HomeHero
+          greetingName={greetingName}
+          phase={phase}
+          menu={menu}
+          settings={settings}
+          itemCount={items.length}
+          now={model.now}
+          isSignedIn={isSignedIn}
+          isAdmin={isSignedIn && profile.data?.role === 'admin'}
+        />
+        <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-start gap-9 px-4 pt-4 pb-6 sm:px-6 sm:pt-11 lg:pb-[72px]">
+          <MenuSection
+            className="flex-[999_1_560px]"
+            layout={model.isWide ? 'card' : 'row'}
+            phase={phase}
+            settings={settings}
+            items={items}
+            lines={model.cart.lines}
+            actions={model.actions}
+            isLoading={model.isLoading}
+            error={model.error}
+            onRetry={model.retry}
+            isRetrying={model.isRetrying}
+          />
+          {isDesktop && (model.isLoading || hasMenuToOrder) && <CartPanel {...cartProps(model)} />}
+        </div>
+        {!isDesktop && hasMenuToOrder && (
+          <CartBar {...cartProps(model)} items={items} onQtyChange={model.actions.setQty} />
+        )}
       </main>
+      <CheckoutDialogs checkout={model.checkout} cart={model.cart} />
     </PageShell>
   );
 }

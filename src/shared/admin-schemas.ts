@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { BANKS } from './banks';
 import { parseVndInput } from './money';
+import { intervalToMinutes } from './time';
 
 // Kiểm tra dữ liệu các form admin (Phase 4). Ô nhập trên form là chuỗi; schema đọc và đổi sang số.
 
@@ -10,7 +11,6 @@ const MAX_QUOTA = 1000;
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 const ACCOUNT_NO = /^\d{4,20}$/;
 const BANK_BINS: ReadonlySet<string> = new Set(BANKS.map((bank) => bank.bin));
-const MINUTES_PER_DAY = 24 * 60;
 
 /** Ô số của form (giá trị number, NaN khi bỏ trống hoặc gõ sai): báo lỗi bằng tiếng Việt. */
 function wholeNumber() {
@@ -132,25 +132,6 @@ export const settingsFormSchema = z
   });
 
 export type SettingsFormValues = z.output<typeof settingsFormSchema>;
-
-/** "00:15:00" (cách Postgres trả interval) hoặc "15 minutes" → 15. */
-function intervalToMinutes(interval: string): number {
-  let rest = interval.trim().replace(/^@\s*/, '');
-  let minutes = 0;
-  const days = /^(\d+)\s+days?(?:\s+|$)/.exec(rest);
-  if (days) {
-    minutes += Number(days[1]) * MINUTES_PER_DAY;
-    rest = rest.slice(days[0].length);
-  }
-  if (rest === '') return days ? minutes : Number.NaN;
-
-  const clock = /^(\d+):(\d{2}):(\d{2})(?:\.\d+)?$/.exec(rest);
-  if (clock) return minutes + Number(clock[1]) * 60 + Number(clock[2]);
-  const mins = /^(\d+)\s*min(?:ute)?s?$/.exec(rest);
-  if (mins) return minutes + Number(mins[1]);
-  // Dạng lạ (số âm, ISO "PT15M"...): không đoán, để form báo lỗi và admin nhập lại.
-  return Number.NaN;
-}
 
 export function settingsRowToForm(row: SettingsRow): SettingsFormValues {
   return {

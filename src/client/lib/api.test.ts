@@ -22,6 +22,23 @@ describe('postApi', () => {
     expect(init.headers).toEqual({ Authorization: 'Bearer token-123' });
   });
 
+  test('sends a JSON body when one is given', async () => {
+    // Arrange
+    const fetchMock = vi.fn(async () => Response.json({ data: { id: 'o1' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Act
+    await postApi('/orders', 'token-123', { menuId: 5 });
+
+    // Assert
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toEqual({
+      Authorization: 'Bearer token-123',
+      'Content-Type': 'application/json',
+    });
+    expect(init.body).toBe('{"menuId":5}');
+  });
+
   test('refuses without a token and does not call the server', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
@@ -69,6 +86,32 @@ describe('readApiResult', () => {
     expect(() => readApiResult(409, { error: { code: 'MENU_EMPTY' } })).toThrowError(
       new ApiError('MENU_EMPTY'),
     );
+  });
+
+  test('keeps the details of an error, such as the dish that just sold out', () => {
+    const body = { error: { code: 'SOLD_OUT', details: { menuItemId: 12 } } };
+
+    let caught: unknown;
+    try {
+      readApiResult(409, body);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).code).toBe('SOLD_OUT');
+    expect((caught as ApiError).details).toEqual({ menuItemId: 12 });
+  });
+
+  test('ignores malformed details', () => {
+    const body = { error: { code: 'SOLD_OUT', details: { menuItemId: 'twelve' } } };
+
+    expect(() => readApiResult(409, body)).toThrowError(ApiError);
+    try {
+      readApiResult(409, body);
+    } catch (error) {
+      expect((error as ApiError).details).toEqual({});
+    }
   });
 
   test.each([

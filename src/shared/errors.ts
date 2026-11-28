@@ -16,12 +16,23 @@ export const ERROR_CODES = {
   MENU_SHOP_CLOSED: 'MENU_SHOP_CLOSED',
   /** Sửa món của menu đã chốt hoặc ngày đã qua (trigger ở migration 008). */
   MENU_READ_ONLY: 'MENU_READ_ONLY',
+  // Đặt và hủy đơn (create_order, cancel_order).
+  SHOP_CLOSED: 'SHOP_CLOSED',
+  INVALID_QTY: 'INVALID_QTY',
+  TOO_MANY_ORDERS: 'TOO_MANY_ORDERS',
+  HAS_PENDING_ORDER: 'HAS_PENDING_ORDER',
+  /** Database báo `SOLD_OUT:<id món trong menu>`; API trả `details.menuItemId`. */
+  SOLD_OUT: 'SOLD_OUT',
+  NOT_CANCELLABLE: 'NOT_CANCELLABLE',
+  NEED_REFUND_ACCOUNT: 'NEED_REFUND_ACCOUNT',
+  /** Worker: gọi API quá nhanh (Workers Rate Limiting). */
+  RATE_LIMITED: 'RATE_LIMITED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 
-// Mã lỗi mà các hàm trong database "raise exception" (migration 007, 008). Worker trả nguyên cho
-// FE; khi admin ghi thẳng vào bảng thì supabase-js trả về trong `message` của lỗi.
+// Mã lỗi mà các hàm trong database "raise exception" (migration 001, 007, 008). Worker trả nguyên
+// cho FE; khi admin ghi thẳng vào bảng thì supabase-js trả về trong `message` của lỗi.
 const RPC_ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   ERROR_CODES.MENU_NOT_FOUND,
   ERROR_CODES.MENU_NOT_DRAFT,
@@ -30,14 +41,55 @@ const RPC_ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   ERROR_CODES.MENU_NOT_OPEN,
   ERROR_CODES.MENU_SHOP_CLOSED,
   ERROR_CODES.MENU_READ_ONLY,
+  ERROR_CODES.SHOP_CLOSED,
+  ERROR_CODES.INVALID_QTY,
+  ERROR_CODES.TOO_MANY_ORDERS,
+  ERROR_CODES.HAS_PENDING_ORDER,
+  ERROR_CODES.NOT_CANCELLABLE,
+  ERROR_CODES.NEED_REFUND_ACCOUNT,
 ]);
 
-/** Mã lỗi nghiệp vụ từ thông báo lỗi của RPC; null nếu là lỗi khác (lỗi hệ thống). */
+const SOLD_OUT_MESSAGE = /^SOLD_OUT:([1-9]\d{0,15})$/;
+
+/** Lỗi nghiệp vụ đọc được từ thông báo lỗi của RPC. */
+export interface RpcBusinessError {
+  code: ErrorCode;
+  /** Chỉ có với SOLD_OUT: món trong menu vừa hết suất. */
+  menuItemId?: number;
+}
+
+/** Lỗi nghiệp vụ từ thông báo lỗi của RPC; null nếu là lỗi khác (lỗi hệ thống). */
+export function parseRpcError(message: string): RpcBusinessError | null {
+  const soldOut = SOLD_OUT_MESSAGE.exec(message);
+  if (soldOut) return { code: ERROR_CODES.SOLD_OUT, menuItemId: Number(soldOut[1]) };
+  return RPC_ERROR_CODES.has(message) ? { code: message as ErrorCode } : null;
+}
+
+/** Như parseRpcError nhưng chỉ lấy mã. */
 export function errorCodeFromRpcMessage(message: string): ErrorCode | null {
-  return RPC_ERROR_CODES.has(message) ? (message as ErrorCode) : null;
+  return parseRpcError(message)?.code ?? null;
 }
 
 const GENERIC_MESSAGE = 'Có lỗi xảy ra, bạn thử lại sau ít phút nhé.';
+
+/** Số lấy từ Cài đặt để câu báo lỗi nói đúng giới hạn hiện tại. */
+export interface ErrorMessageContext {
+  maxQtyPerOrder?: number;
+  maxOrdersPerDay?: number;
+}
+
+type MessageBuilder = (context: ErrorMessageContext) => string;
+
+const MESSAGE_BUILDERS: Readonly<Partial<Record<string, MessageBuilder>>> = {
+  [ERROR_CODES.INVALID_QTY]: ({ maxQtyPerOrder }) =>
+    maxQtyPerOrder
+      ? `Mỗi đơn tối đa ${maxQtyPerOrder} suất thôi nhé.`
+      : 'Số suất trong đơn chưa hợp lệ, bạn xem lại mâm nhé.',
+  [ERROR_CODES.TOO_MANY_ORDERS]: ({ maxOrdersPerDay }) =>
+    maxOrdersPerDay
+      ? `Hôm nay bạn đặt đủ ${maxOrdersPerDay} đơn rồi.`
+      : 'Hôm nay bạn đặt đủ số đơn rồi.',
+};
 
 const MESSAGES: Readonly<Partial<Record<string, string>>> = {
   [ERROR_CODES.UNAUTHORIZED]: 'Phiên đăng nhập đã hết, bạn đăng nhập lại nhé.',
@@ -54,9 +106,17 @@ const MESSAGES: Readonly<Partial<Record<string, string>>> = {
   [ERROR_CODES.MENU_SHOP_CLOSED]: 'Quán đang tắt nhận đơn trong Cài đặt. Bật lại rồi publish nhé.',
   [ERROR_CODES.MENU_READ_ONLY]:
     'Menu này đã chốt hoặc đã qua ngày nên không sửa được nữa. Bạn tải lại trang nhé.',
+  [ERROR_CODES.SHOP_CLOSED]: 'Hôm nay quán nghỉ rồi, hẹn bạn hôm khác nhé!',
+  [ERROR_CODES.HAS_PENDING_ORDER]:
+    'Bạn còn một đơn chưa thanh toán. Thanh toán hoặc hủy đơn đó trước khi đặt mâm mới nhé.',
+  [ERROR_CODES.SOLD_OUT]: 'Có món vừa hết suất, bạn xem lại mâm nhé.',
+  [ERROR_CODES.NOT_CANCELLABLE]: 'Đơn này không hủy được nữa rồi.',
+  [ERROR_CODES.NEED_REFUND_ACCOUNT]:
+    'Đơn này đã có tiền chuyển vào, cần tài khoản nhận hoàn tiền rồi mới hủy được.',
+  [ERROR_CODES.RATE_LIMITED]: 'Từ từ thôi, thử lại sau ít giây nhé.',
 };
 
 /** Câu tiếng Việt cho một mã lỗi; mã lạ thì trả câu chung. */
-export function errorMessage(code: string): string {
-  return MESSAGES[code] ?? GENERIC_MESSAGE;
+export function errorMessage(code: string, context: ErrorMessageContext = {}): string {
+  return MESSAGE_BUILDERS[code]?.(context) ?? MESSAGES[code] ?? GENERIC_MESSAGE;
 }

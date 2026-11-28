@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { handleError } from './errors';
+import { BusinessError, handleError } from './errors';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -27,6 +27,24 @@ describe('handleError', () => {
     expect(JSON.parse(text)).toEqual({ error: { code: 'INTERNAL_ERROR' } });
     expect(text).not.toContain('secret database detail');
     expect(logged).toHaveBeenCalledWith(failure);
+  });
+
+  test('returns a business error as 409 with its details, without logging', async () => {
+    // Arrange
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const soldOutApp = new Hono()
+      .post('/orders', () => {
+        throw new BusinessError('SOLD_OUT', { menuItemId: 12 });
+      })
+      .onError(handleError);
+
+    // Act
+    const res = await soldOutApp.request('/orders', { method: 'POST' });
+
+    // Assert
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: { code: 'SOLD_OUT', details: { menuItemId: 12 } } });
+    expect(logged).not.toHaveBeenCalled();
   });
 
   test.each([

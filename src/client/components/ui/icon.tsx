@@ -19,6 +19,7 @@ const ICON_PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   arrowRight: 'M5 12h14M12 5l7 7-7 7',
   star: 'M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9Z',
+  qr: 'M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h3v3h-3ZM21 14v.01M14 21h.01M17 21h4v-4',
   // Trang admin (AdminMenu, AdminCaiDat)
   chevronLeft: 'M15 18l-6-6 6-6',
   chevronRight: 'M9 18l6-6-6-6',

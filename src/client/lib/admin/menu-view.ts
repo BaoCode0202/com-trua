@@ -1,5 +1,5 @@
 import { formatVnClock, isDateString } from '@shared/time';
-import { formatRemaining } from './countdown';
+import { formatRemaining } from '@client/lib/countdown';
 import type { AdminMenuItem } from './menu-data';
 import type { MenuPhase } from './menu-phase';
 

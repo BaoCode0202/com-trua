@@ -1,9 +1,12 @@
 import { createApp } from './app';
+import { runScheduledJobs } from './services/scheduled';
 
 export const app = createApp();
 
 export default {
   fetch: app.fetch,
-  // Cron `*/5` đã khai trong wrangler.jsonc; logic thật làm ở Phase 9 (PLAN mục 12).
-  scheduled() {},
+  // Cron `*/5` khai trong wrangler.jsonc (PLAN mục 12).
+  scheduled(_controller, env, ctx) {
+    ctx.waitUntil(runScheduledJobs(env));
+  },
 } satisfies ExportedHandler<Env>;

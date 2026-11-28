@@ -295,13 +295,13 @@ com-trua/
 
 ## 10. API của Worker
 
-Quy ước: thành công `{ "data": ... }`; lỗi `{ "error": { "code": "...", "message"?: "..." } }` với HTTP status phù hợp. Tất cả route `/api/*` trừ `health` và `webhooks` cần đăng nhập.
+Quy ước: thành công `{ "data": ... }`; lỗi `{ "error": { "code": "...", "message"?: "...", "details"?: { ... } } }` với HTTP status phù hợp (lỗi nghiệp vụ 409, body sai 400, quá giới hạn 429). `details` hiện chỉ có `menuItemId` của lỗi `SOLD_OUT`. Tất cả route `/api/*` trừ `health` và `webhooks` cần đăng nhập.
 
 | Method & path | Quyền | Body (zod) | Kết quả |
 |---|---|---|---|
 | `GET /api/health` | công khai | — | `{ ok: true }` |
-| `POST /api/orders` | user | `{ menuId: number, items: [{ menuItemId: number, qty: int ≥1 }] (≥1), note?: string ≤200, idempotencyKey: uuid }` | đơn vừa tạo (hoặc đơn cũ nếu trùng key) |
-| `POST /api/orders/:id/cancel` | user (chủ đơn) | — | đơn sau khi hủy |
+| `POST /api/orders` | user | `{ menuId: number, items: [{ menuItemId: number, qty: int 1–50 }] (1–50 dòng), note?: string ≤200, idempotencyKey: uuid }` | `{ id, code, status, total, paymentExpiresAt }` của đơn vừa tạo (hoặc đơn cũ nếu trùng key). Lỗi 409: `SHOP_CLOSED`, `MENU_NOT_OPEN`, `INVALID_QTY`, `TOO_MANY_ORDERS`, `HAS_PENDING_ORDER`, `SOLD_OUT` (+ `details.menuItemId`) |
+| `POST /api/orders/:id/cancel` | user (chủ đơn) | — | đơn sau khi hủy. Lỗi 409: `NOT_CANCELLABLE`, `NEED_REFUND_ACCOUNT`. Làm sớm ở Phase 5 cho nút "Hủy đơn cũ"; form tài khoản nhận hoàn làm ở Phase 7 |
 | `POST /api/webhooks/sepay` | HMAC | payload SePay | `{ success: true }` |
 | `POST /api/admin/menus/:id/publish` | admin | — | menu; gửi Discord "mâm đã mở" (chưa có webhook thì bỏ qua). Lỗi 409: `MENU_NOT_DRAFT`, `MENU_PAST_CUTOFF`, `MENU_SHOP_CLOSED`, `MENU_EMPTY`; 404: `MENU_NOT_FOUND` |
 | `POST /api/admin/menus/:id/close` | admin | — | chốt sớm (`closes_at = now()`, cắt hạn trả tiền của đơn đang chờ), cron sẽ xử lý như chốt thường. Lỗi 409: `MENU_NOT_OPEN` |
@@ -319,10 +319,10 @@ Quy ước: thành công `{ "data": ... }`; lỗi `{ "error": { "code": "...", "
 |---|---|
 | `SHOP_CLOSED` | Toast: "Hôm nay quán nghỉ rồi, hẹn bạn hôm khác nhé!" |
 | `MENU_NOT_OPEN` | Toast: "Mâm đã chốt rồi, hẹn mai nhé!" |
-| `INVALID_QTY` | Toast: "Mỗi đơn tối đa 10 suất thôi nhé." |
-| `TOO_MANY_ORDERS` | Toast: "Hôm nay bạn đặt đủ 5 đơn rồi." |
+| `INVALID_QTY` | Toast: "Mỗi đơn tối đa 10 suất thôi nhé." (số lấy từ Cài đặt) |
+| `TOO_MANY_ORDERS` | Toast: "Hôm nay bạn đặt đủ 5 đơn rồi." (số lấy từ Cài đặt) |
 | `HAS_PENDING_ORDER` | Dialog "Bạn còn một đơn chưa thanh toán" |
-| `SOLD_OUT:<id>` | Dialog "Ối! <món> vừa hết suất", tự bỏ món khỏi mâm, hiện tổng mới |
+| `SOLD_OUT` (+ `details.menuItemId`; DB báo `SOLD_OUT:<id>`) | Dialog "Ối! <món> vừa hết suất", tự bỏ món khỏi mâm, hiện tổng mới |
 | `NOT_CANCELLABLE` | Toast: "Đơn này không hủy được nữa rồi." |
 | `NEED_REFUND_ACCOUNT` | Mở dialog nhập tài khoản nhận hoàn |
 | `RATE_LIMITED` | Toast: "Từ từ thôi, thử lại sau ít giây nhé." |
@@ -416,6 +416,8 @@ Một lịch duy nhất `*/5 * * * *` (UTC). Handler `scheduled()` quy đổi sa
 2. `close_due_menus()` → với mỗi menu vừa đóng: gửi `#com-trua` "Đã chốt mâm", gửi `#com-admin` bảng tổng hợp theo món (đọc `menu_item_summary`).
 3. Nếu giờ VN trong khoảng `09:45–09:49` và có menu đang mở → gửi `#com-trua` "Còn 15 phút là chốt mâm" (cron 5 phút chỉ rơi đúng một lần vào khoảng này).
 4. Nếu `phút % 15 == 0`: **đối soát** — gọi SePay User API lấy giao dịch tiền vào 2 giờ gần nhất, giao dịch nào chưa có trong `bank_transactions` thì đưa qua `apply_bank_transaction`.
+
+Bước 1 đã chạy từ Phase 5 (Baro duyệt làm sớm, `src/worker/services/scheduled.ts`) để đơn thử không giữ suất mãi và không chặn "1 đơn chờ/người"; bước 2–4 làm ở Phase 9.
 
 Cron chạm DB mỗi 5 phút nên project Supabase không bị pause vì thiếu activity. Giới hạn free: 10 ms CPU, 50 subrequest mỗi lần chạy — giữ số lần gọi API trong một lần cron thấp.
 
@@ -753,10 +755,12 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 5 — Mâm hôm nay (người dùng)
 
-- [ ] Trang `/` đủ các trạng thái (mục 15.2), desktop + mobile, giỏ Zustand; luồng chưa đăng nhập → modal → tự đặt đơn sau khi đăng nhập.
-- [ ] `POST /api/orders` + rate limit + idempotency + ánh xạ lỗi.
-- [ ] Dialog "còn đơn chờ", "món vừa hết".
-- [ ] Ghi chú từ Phase 4: nối `API_LIMITER` cho cả `/api/admin/*` (hiện chưa nối); trang người dùng coi menu là đã chốt khi `closes_at <= now`, vì tới Phase 9 mới có cron đổi `status` sang `closed` (Chốt sớm chỉ dời `closes_at`).
+- [x] Trang `/` đủ các trạng thái (mục 15.2), desktop + mobile, giỏ Zustand; luồng chưa đăng nhập → modal → tự đặt đơn sau khi đăng nhập.
+- [x] `POST /api/orders` + rate limit + idempotency + ánh xạ lỗi.
+- [x] Dialog "còn đơn chờ", "món vừa hết".
+- [x] Ghi chú từ Phase 4: nối `API_LIMITER` cho cả `/api/admin/*` (hiện chưa nối); trang người dùng coi menu là đã chốt khi `closes_at <= now`, vì tới Phase 9 mới có cron đổi `status` sang `closed` (Chốt sớm chỉ dời `closes_at`).
+- [x] Làm sớm (Baro duyệt 28/11/2026): cron chạy `expire_overdue_orders()`; `POST /api/orders/:id/cancel` cho nút "Hủy đơn cũ"; trang `/orders/:id/pay` tạm (mã đơn, món, tổng, hạn thanh toán), Phase 6 thay bằng QR.
+- Idempotency key của giỏ đổi mỗi khi mâm hoặc ghi chú đổi (review Phase 5): lần đặt trước mất phản hồi thì đặt lại với mâm khác không bị trả về đơn cũ; DB trả lại đơn cũ đã hết hạn/bị hủy thì FE lấy key mới và đặt lại một lần.
 
 **Xong khi:** đặt được đơn, chuyển sang trang thanh toán; các tình huống lỗi hiển thị đúng mục 10.
 
@@ -791,6 +795,7 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 - [ ] Devtools guard, error boundary, trang 404, kiểm tra trợ năng (bàn phím, `aria-label`, tương phản).
 - [ ] GitHub Actions backup (mục 19), Playwright e2e (mục 18).
+- [ ] Giảm bundle trang chủ: sau Phase 5 là ~241 kB gzip (trước Phase 5 ~224 kB), vượt ngân sách 150 kB của trang đầu. Xem phần nào nặng (supabase-js, react-dom, base-ui...), tách tải riêng những gì trang chủ chưa cần ngay.
 - [ ] Chạy thử 2–3 người với tiền thật số nhỏ, thử 2–3 app ngân hàng khác nhau (nội dung CK không bị cắt).
 - [ ] Mở cho cả nhóm.
 

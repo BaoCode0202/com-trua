@@ -3,6 +3,7 @@ import { Navigate } from 'react-router';
 import { Dialog, DialogOverlay, DialogPortal } from '@client/components/ui/dialog';
 import { LOGIN_TITLE_ID, LoginDialogBody } from './LoginDialogBody';
 import { LOGIN_POPUP_CLASS } from './login-surface';
+import { useLoginCartSummary } from './useLoginCartSummary';
 import { useLoginDialog } from './useLoginDialog';
 
 /**
@@ -12,6 +13,7 @@ import { useLoginDialog } from './useLoginDialog';
  */
 export function LoginDialog() {
   const dialog = useLoginDialog();
+  const cartSummary = useLoginCartSummary();
 
   if (dialog.redirectTo !== null) return <Navigate to={dialog.redirectTo} replace />;
 
@@ -38,8 +40,7 @@ export function LoginDialog() {
           <LoginDialogBody
             errorKind={dialog.errorKind}
             isRedirecting={dialog.isRedirecting}
-            // Chưa có giỏ hàng (Phase 5): chip "Mâm của bạn" ẩn.
-            cartSummary={null}
+            cartSummary={cartSummary}
             continueButtonRef={dialog.continueButtonRef}
             onContinue={dialog.continueWithGoogle}
             onClose={dialog.close}
