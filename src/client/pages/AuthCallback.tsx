@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation } from 'react-router';
-import { PageStatus } from '@client/components/PageStatus';
-import { useElapsed } from '@client/hooks/useElapsed';
+import { LoadingScreen } from '@client/components/loading/LoadingScreen';
 import { useSession } from '@client/hooks/useSession';
 import { readAuthError } from '@client/lib/auth-error';
 import {
@@ -14,18 +13,14 @@ import {
 import { decideCallbackOutcome } from '@client/routes/access';
 
 const AUTH_CODE_PARAM = 'code';
-/** Chờ quá lâu thì hiện nút "Tải lại" (PLAN mục 15.10). */
-const SLOW_AFTER_MS = 8000;
 
 /**
  * /auth/callback (PLAN mục 9): Supabase đưa người dùng về đây sau khi qua Google.
  * Đợi có phiên rồi quay về nơi người dùng đang định tới; lỗi thì mở lại modal đăng nhập.
- * Màn chờ đúng design (`TaiTrang`) làm ở Phase 3.
  */
 export function AuthCallbackPage() {
   const location = useLocation();
   const { status } = useSession();
-  const isSlow = useElapsed(SLOW_AFTER_MS);
   // Đọc ý định MỘT lần lúc vào trang: sau khi đã xoá khỏi sessionStorage, các lần render sau
   // (do Supabase bắn thêm sự kiện) vẫn giữ đúng nơi cần quay về.
   const [intent] = useState(() => readLoginIntent());
@@ -43,20 +38,9 @@ export function AuthCallbackPage() {
     if (outcome !== 'wait') clearLoginIntent();
   }, [outcome]);
 
+  // Màn chờ `TaiTrang`, biến thể "Sau khi đăng nhập"; chờ quá 8 giây thì có nút "Tải lại".
   if (outcome === 'wait') {
-    return (
-      <PageStatus message="Đang xác nhận đăng nhập…">
-        {isSlow && (
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="mt-4 min-h-11 rounded-xl border-2 border-foreground px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Tải lại
-          </button>
-        )}
-      </PageStatus>
-    );
+    return <LoadingScreen variant="auth" timeOrigin="page-load" />;
   }
 
   // `resumeCheckout` để trang đích tự đặt đơn với giỏ cũ (Phase 5 mới dùng tới).

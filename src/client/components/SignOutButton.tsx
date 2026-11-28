@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@client/components/ui/button';
 import { signOut } from '@client/lib/auth';
 
 const SIGN_OUT_ERROR = 'Chưa đăng xuất được, bạn thử lại nhé.';
@@ -22,20 +23,24 @@ export function SignOutButton() {
   }
 
   return (
-    <>
+    <div className="flex flex-col items-start gap-3">
       {errorMessage && (
-        <p role="alert" className="mt-6 rounded-xl border-2 border-destructive p-3 font-medium">
+        <p
+          role="alert"
+          className="m-0 rounded-xl border-2 border-ink bg-danger-bg px-3.5 py-3 text-[14.5px] font-semibold text-danger-ink"
+        >
           {errorMessage}
         </p>
       )}
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="lg"
         onClick={handleSignOut}
-        disabled={isSigningOut}
-        className="mt-6 min-h-11 w-full rounded-xl border-2 border-foreground px-5 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60"
+        isBusy={isSigningOut}
+        busyLabel="Đang đăng xuất…"
       >
-        {isSigningOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-      </button>
-    </>
+        Đăng xuất
+      </Button>
+    </div>
   );
 }

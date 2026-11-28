@@ -219,7 +219,7 @@ com-trua/
 | `VITE_DDT_MD5` | build var | như trên | md5 của key bypass devtools guard |
 | `SUPABASE_URL` | var | `wrangler.jsonc` › `vars` | Worker |
 | `APP_URL` | var | `wrangler.jsonc` › `vars` | Link trong tin Discord |
-| `SHOP_ACCOUNT_NO` | var | `wrangler.jsonc` › `vars` | Kiểm tra `accountNumber` trong webhook |
+| ~~`SHOP_ACCOUNT_NO`~~ | — | **Bỏ ở Phase 6** | Webhook so `accountNumber` với `settings.bank_account_no` (trang Cài đặt), để số tài khoản chỉ nằm một nơi (Baro chốt 28/11/2026) |
 | `SUPABASE_SECRET_KEY` | **secret** | `wrangler secret put` | Worker gọi RPC |
 | `SEPAY_WEBHOOK_SECRET` | **secret** | `wrangler secret put` | Verify HMAC |
 | `SEPAY_API_TOKEN` | **secret** | `wrangler secret put` | Cron đối soát |
@@ -366,7 +366,9 @@ app.post('/api/webhooks/sepay', async (c) => {
   if (!(await verifyHmac(c.env.SEPAY_WEBHOOK_SECRET, `${ts}.${raw}`, sig))) return c.json({ success: false }, 401);
 
   const p = JSON.parse(raw);
-  if (p.transferType !== 'in' || p.accountNumber !== c.env.SHOP_ACCOUNT_NO) return c.json({ success: true });
+  // Số tài khoản nhận tiền đọc từ settings.bank_account_no (trang Cài đặt), không dùng biến môi trường.
+  const shopAccountNo = await readShopAccountNo(c.env);
+  if (p.transferType !== 'in' || p.accountNumber !== shopAccountNo) return c.json({ success: true });
 
   const { data: result, error } = await adminDb(c.env).rpc('apply_bank_transaction', { p });
   if (error) return c.json({ success: false }, 500);
@@ -529,7 +531,7 @@ Tất cả SVG trang trí có `aria-hidden="true"`; SVG mang nghĩa có `role="i
 
 ### 14.5 Giọng văn
 
-Thân mật, ngắn, miền Bắc: "Lan ơi, trưa nay ăn gì đấy?", "Mâm cơm hôm nay", "Mâm của bạn", "Chọn", "Đặt cơm thôi!", "HẾT MẤT RỒI", "hẹn mai nhé!", "Chúc cả nhà ngon miệng!". Dùng từ miền Bắc: bát, đậu phụ, nem rán, cơm rang. Tên người lấy từ `profiles.full_name` (tên gọi = từ cuối cùng).
+Thân mật, ngắn, miền Bắc: "Lan ơi, trưa nay ăn gì đấy?", "Mâm cơm hôm nay", "Mâm của bạn", "Chọn", "Đặt cơm thôi!", "HẾT MẤT RỒI", "hẹn mai nhé!", "Chúc cả nhà ngon miệng!". Dùng từ miền Bắc: bát, đậu phụ, nem rán, cơm rang. Tên người lấy từ `profiles.full_name` (tên gọi = từ **đầu tiên**: tên Google ở công ty theo kiểu "Tên Họ", VD "Bảo Phạm Gia" → "Bảo ơi,"; Baro chốt 28/11/2026).
 
 ### 14.6 Quy tắc chung
 
@@ -604,6 +606,8 @@ Danh sách đơn theo ngày (mới nhất trước): mã, món, tổng, trạng 
 - Nút **Publish** (gọi API → Discord), **Chốt sớm**, hiển thị trạng thái menu và số suất đã giữ.
 - Món đã có đơn: chỉ cho tắt, không cho xoá khỏi menu.
 
+Mockup `AdminMenu` chưa vẽ form thêm/sửa/lưu trữ món và trạng thái "ngày chưa có menu" (gợi ý "Copy menu hôm trước" hoặc "Tạo menu trống"): dựng theo component có sẵn (Baro đồng ý 28/11/2026). Admin chỉ có mockup desktop; trên mobile thanh bên thành thanh điều hướng ở trên, bảng cuộn ngang.
+
 ### 15.7 Admin · Đơn hàng (`/admin/orders`)
 
 Realtime. Tabs:
@@ -615,9 +619,11 @@ Realtime. Tabs:
 
 Nút **"Cơm đã tới"** (API → Discord). Admin hủy đơn bất kỳ.
 
+Bổ sung cho mockup `AdminDonHang` (Baro đồng ý 28/11/2026): thêm cột trạng thái ở tab Phát cơm (trước giờ chốt còn đơn chờ thanh toán); hộp thoại admin hủy đơn có ô ghi chú lý do; trạng thái trống cho từng tab. Số cạnh mục "Đơn hàng" ở thanh bên = số việc còn tồn (cần hoàn + giao dịch chưa khớp). Hai tab "Cần hoàn tiền" và "Giao dịch chưa khớp" hiện mọi việc còn tồn, không lọc theo ngày.
+
 ### 15.8 Admin · Cài đặt (`/admin/settings`)
 
-Công tắc tổng "Quán mở/nghỉ", giờ chốt, hạn thanh toán, giới hạn suất/đơn, đơn/ngày, nơi giao, giờ giao, tài khoản nhận tiền (chọn ngân hàng → lưu **BIN**, số TK, tên chủ TK), **phí dịch vụ mỗi đơn** (đ, 0 = không thu; kèm dòng "Tháng này đã nhận <N> giao dịch tiền vào" (đếm từ `bank_transactions`) để Baro so với quota gói SePay mà chỉnh phí). Đổi `cutoff_time` chỉ áp dụng cho menu tạo sau đó; đổi phí chỉ áp dụng cho đơn tạo sau đó.
+Công tắc tổng "Quán mở/nghỉ", giờ chốt, hạn thanh toán, giới hạn suất/đơn, đơn/ngày, nơi giao, giờ giao, tài khoản nhận tiền (chọn ngân hàng → lưu **BIN**, số TK, tên chủ TK), **phí dịch vụ mỗi đơn** (đ, 0 = không thu; kèm dòng "Tháng này đã nhận <N> giao dịch tiền vào" (đếm từ `bank_transactions`) để Baro so với quota gói SePay mà chỉnh phí). Thanh "giao dịch tháng này" so với hạn mức gói SePay Free (50 giao dịch/tháng, hằng số trong code; đổi gói thì sửa hằng số). Đổi `cutoff_time` chỉ áp dụng cho menu tạo sau đó; đổi phí chỉ áp dụng cho đơn tạo sau đó.
 
 ### 15.9 Toast & hộp thoại
 
@@ -647,6 +653,9 @@ Design: `TaiTrang`, `TaiTrangMobile`, `TrangThaiTai`.
 | Nút đang gửi | Nút disabled + spinner + chữ đổi: "Đang dọn mâm…" (đặt cơm), "Đang thêm", "Đang hủy…", "Đang lưu…" |
 
 Mọi animation tắt khi `prefers-reduced-motion: reduce`. Vùng đang tải có `role="status"` / `aria-busy="true"`.
+
+- Mẹo trên màn chờ không ghi giờ chốt: lúc mới mở app chưa biết giờ chốt, admin lại có thể đổi (Baro chốt 28/11/2026).
+- JS không tải được: sau 10 giây màn chờ tĩnh hiện "Mâm dọn lâu quá? Tải lại trang". Không tải được một trang tải riêng (VD tab cũ sau deploy): app tự tải lại một lần, vẫn lỗi thì hiện màn lỗi "Ối, trang chưa dọn ra được" có nút "Tải lại".
 
 ---
 
@@ -722,10 +731,10 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 3 — Design system
 
-- [ ] Tokens + font (`@fontsource`), `index.css` như mục 14.3, theme lại shadcn.
-- [ ] Màn chờ toàn trang, skeleton, thanh chuyển trang, nút đang xử lý (mục 15.10); modal đăng nhập đúng design.
-- [ ] Component brand (mục 14.4) và component cơ bản: `Button` (primary son / ink / outline / text), `Chip`, `Seal`, `Stepper`, `Card` viền mực, `Input`, Toast (Sonner) theo 5 loại, Dialog/AlertDialog/Sheet đã chỉnh theme.
-- [ ] Trang `/dev/kitchen-sink` (chỉ bật ở DEV) hiển thị toàn bộ để so với `docs/design/ThongBao.dc.html`.
+- [x] Tokens + font (`@fontsource`), `index.css` như mục 14.3, theme lại shadcn.
+- [x] Màn chờ toàn trang, skeleton, thanh chuyển trang, nút đang xử lý (mục 15.10); modal đăng nhập đúng design.
+- [x] Component brand (mục 14.4) và component cơ bản: `Button` (primary son / ink / outline / text), `Chip`, `Seal`, `Stepper`, `Card` viền mực, `Input`, Toast (Sonner) theo 5 loại, Dialog/AlertDialog/Sheet đã chỉnh theme.
+- [x] Trang `/dev/kitchen-sink` (chỉ bật ở DEV) hiển thị toàn bộ để so với `docs/design/ThongBao.dc.html`.
 
 **Xong khi:** kitchen-sink khớp mockup về màu, chữ, viền, bóng.
 

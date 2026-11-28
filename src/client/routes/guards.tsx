@@ -1,11 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { PageStatus } from '@client/components/PageStatus';
+import { LoadingScreen } from '@client/components/loading/LoadingScreen';
 import { useProfile } from '@client/hooks/useProfile';
 import { useSession } from '@client/hooks/useSession';
 import { buildLoginSearch, HOME_PATH } from '@client/lib/login-intent';
 import { decideAdminAccess, decideUserAccess, roleStatusFrom } from './access';
-
-const LOADING_MESSAGE = 'Đang tải, chờ chút nhé…';
 
 // Chưa đăng nhập mà mở route cần đăng nhập: về trang chủ, mở modal, nhớ nơi đang muốn tới.
 function AskLogin() {
@@ -19,7 +17,7 @@ export function RequireAuth() {
   const { status } = useSession();
 
   const decision = decideUserAccess(status);
-  if (decision === 'wait') return <PageStatus message={LOADING_MESSAGE} />;
+  if (decision === 'wait') return <LoadingScreen variant="boot" />;
   if (decision === 'ask-login') return <AskLogin />;
   return <Outlet />;
 }
@@ -30,7 +28,7 @@ export function RequireAdmin() {
   const profile = useProfile(session?.user.id);
 
   const decision = decideAdminAccess(status, roleStatusFrom(profile));
-  if (decision === 'wait') return <PageStatus message={LOADING_MESSAGE} />;
+  if (decision === 'wait') return <LoadingScreen variant="boot" />;
   if (decision === 'ask-login') return <AskLogin />;
   if (decision === 'to-home') return <Navigate to={HOME_PATH} replace />;
   return <Outlet />;

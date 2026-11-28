@@ -1,23 +1,28 @@
 import { Link } from 'react-router';
+import { PageShell } from '@client/components/layout/PageShell';
+import { buttonVariants } from '@client/components/ui/button-variants';
+import { Card } from '@client/components/ui/card';
 
-// Trang giữ chỗ của Phase 2 để kiểm tra quyền admin. Các trang admin thật làm ở Phase 4 và 8.
+// Trang giữ chỗ để kiểm tra quyền admin. Các trang admin thật làm ở Phase 4 và 8.
 export function AdminHomePage() {
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <section aria-labelledby="admin-heading" className="w-full max-w-sm text-center">
-        <h1 id="admin-heading" className="text-3xl font-bold">
-          Khu vực admin
-        </h1>
-        <p className="mt-3">Bạn đang đăng nhập với quyền admin.</p>
-        <p className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            Về trang chủ
-          </Link>
-        </p>
-      </section>
-    </main>
+    <PageShell>
+      <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        <Card variant="panel" className="max-w-[560px] p-6 sm:p-8">
+          <section aria-labelledby="admin-heading" className="flex flex-col items-start gap-4">
+            <h1
+              id="admin-heading"
+              className="m-0 font-display text-(length:--type-display) leading-[1.1] font-extrabold"
+            >
+              Khu vực admin
+            </h1>
+            <p className="m-0 text-ink-soft">Bạn đang đăng nhập với quyền admin.</p>
+            <Link to="/" className={buttonVariants({ variant: 'outline', size: 'md' })}>
+              Về trang chủ
+            </Link>
+          </section>
+        </Card>
+      </main>
+    </PageShell>
   );
 }

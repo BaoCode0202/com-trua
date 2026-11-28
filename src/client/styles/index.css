@@ -1,130 +1,166 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './fonts.css';
+@import './motion.css';
 
-/* Biến màu bên dưới là mặc định của shadcn init. Phase 3 thay bằng token "Mâm cơm Ninh Bình" (PLAN mục 14.3). */
+/*
+ * Design system "Mâm cơm Ninh Bình" (PLAN mục 14). Giá trị lấy từ docs/design/*.dc.html.
+ * Bo góc và bóng dùng lại tên nấc của Tailwind (sm, md, lg...) với giá trị của design: đặt tên
+ * riêng kiểu `shadow-block` thì cn() sẽ coi nhầm là màu và bỏ mất khi gộp class.
+ */
 
-@custom-variant dark (&:is(.dark *));
+@theme {
+  /* Bảng màu: chỉ dùng token của design, bỏ bảng màu mặc định của Tailwind. */
+  --color-*: initial;
+  --color-white: #ffffff; /* nền nút Google, men bát */
+  --color-black: #000000; /* chỉ để pha bóng hộp thoại: shadow-black/45 */
+
+  /* PLAN mục 14.2 */
+  --color-paper: #f6efe0;
+  --color-paper-raised: #fffbf2;
+  --color-ink: #23201c;
+  --color-ink-soft: #4a4136;
+  --color-ink-muted: #5e5446;
+  --color-son: #b8322a;
+  --color-son-dark: #8e2a1f;
+  --color-nui: #2f6b5e;
+  --color-nui-mid: #6e9e8a;
+  --color-nui-pale: #b9d1c2;
+  --color-nui-bg: #e3efe6;
+  --color-lua: #e3a93b;
+  --color-lua-bg: #fbe7b5;
+  --color-lua-ink: #5c3f04;
+  --color-men-lam: #2b5c8a;
+  --color-coi: #ecdba9;
+  --color-coi-line: #d3b979;
+  --color-danger-bg: #f6d9d3;
+  --color-line-dash: #cdbd9c;
+
+  /* Màu phụ có trong mockup nhưng chưa có tên ở PLAN mục 14.2 */
+  --color-paper-deep: #f1e6cf; /* nút bớt suất, nút đang chờ */
+  --color-skeleton: #eadfc8; /* khối skeleton, nền thanh chuyển trang */
+  --color-ink-faint: #8a7e6c; /* viền gạch của nút "Hết rồi", "Đã chốt" */
+  --color-nui-dark: #1f4a40; /* chữ trên nền xanh nhạt */
+  --color-lua-dark: #c98a1b; /* bóng toast "Chú ý" */
+  --color-danger-ink: #4a2a24; /* chữ trong khung lỗi */
+  --color-sky: #f3e6cc; /* nền trời của tranh Tràng An */
+
+  --font-display: 'Baloo 2', system-ui, sans-serif;
+  --font-body: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+  --font-sans: var(--font-body);
+
+  /*
+   * Bo góc: thang riêng của design, mỗi nấc 2px (PLAN mục 14.3). Giữ tên nấc của Tailwind để
+   * cn() gộp class đúng mà không cần cấu hình thêm.
+   * sm 8 dấu "HẾT MẤT RỒI" · md 10 dấu triện · lg 12 input · xl 14 nút hộp thoại · 2xl 16 nút lớn,
+   * toast · 3xl 18 thẻ hàng mobile · 4xl 20 thẻ món · 5xl 22 hộp thoại · 6xl 24 khối lớn · 7xl 28
+   * modal đăng nhập
+   */
+  --radius-*: initial;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 18px;
+  --radius-4xl: 20px;
+  --radius-5xl: 22px;
+  --radius-6xl: 24px;
+  --radius-7xl: 28px;
+
+  /*
+   * Bóng: chỉ có bóng đổ khối, không nhoè (thay hẳn bóng mềm mặc định của Tailwind).
+   * sm 2px chip, nút tròn · md 3px nút hộp thoại · lg 4px nút lớn, toast · xl 5px thẻ món ·
+   * 2xl 6px khối lớn, hộp thoại · 3xl 8px khung tranh.
+   * Đổi màu bóng bằng `shadow-<màu>`: `shadow-lg shadow-nui` (toast), `shadow-2xl shadow-black/45`
+   * (hộp thoại trên nền mờ).
+   */
+  --shadow-*: initial;
+  --shadow-sm: 2px 2px 0 var(--color-ink);
+  --shadow-md: 3px 3px 0 var(--color-ink);
+  --shadow-lg: 4px 4px 0 var(--color-ink);
+  --shadow-xl: 5px 5px 0 var(--color-ink);
+  --shadow-2xl: 6px 6px 0 var(--color-ink);
+  --shadow-3xl: 8px 8px 0 var(--color-ink);
+}
+
+/*
+ * Cỡ chữ co giãn theo bề rộng màn hình, dùng qua `text-(length:--type-hero)`.
+ * hero: H1 trang chủ, 38px ở 390px → 74px ở 1280px (NinhBinhMobile, NinhBinh).
+ * display: tiêu đề các trang phụ, 36px → 46px.
+ */
+:root {
+  --type-hero: clamp(2.375rem, 1.389rem + 4.045vw, 4.625rem);
+  --type-display: clamp(2.25rem, 1.976rem + 1.124vw, 2.875rem);
+}
+
+/* Biến của shadcn trỏ sang token (PLAN mục 14.3). */
+:root {
+  --background: var(--color-paper);
+  --foreground: var(--color-ink);
+  --card: var(--color-paper-raised);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-paper-raised);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-son);
+  --primary-foreground: var(--color-paper-raised);
+  --secondary: var(--color-paper);
+  --secondary-foreground: var(--color-ink);
+  --muted: #efe4d6;
+  --muted-foreground: var(--color-ink-muted);
+  --accent: var(--color-lua-bg);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-son);
+  --border: var(--color-ink);
+  --input: var(--color-ink);
+  --ring: var(--color-nui);
+}
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
+  --font-heading: var(--font-display);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
-
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
-    @apply font-sans;
+    @apply font-body;
+  }
+
+  /* Mobile 15px/1.45, desktop 16px/1.5 như mockup. */
+  body {
+    @apply bg-background text-[15px] leading-[1.45] text-foreground antialiased sm:text-base sm:leading-normal;
+  }
+
+  /* Vòng focus chung: xanh núi, tách khỏi viền mực. */
+  :focus-visible {
+    @apply outline-2 outline-offset-2;
+  }
+
+  a {
+    @apply text-son-dark;
   }
 }

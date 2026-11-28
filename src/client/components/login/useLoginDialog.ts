@@ -1,7 +1,6 @@
 import { useRef } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { useGoogleSignIn } from '@client/hooks/useGoogleSignIn';
-import { useModalDialog } from '@client/hooks/useModalDialog';
 import { useSession } from '@client/hooks/useSession';
 import {
   readLoginRequest,
@@ -9,19 +8,13 @@ import {
   stripLoginParams,
   wasOpenedInApp,
 } from '@client/lib/login-intent';
-import {
-  LOGIN_DESCRIPTION_ID,
-  LOGIN_ERROR_ID,
-  LOGIN_TITLE_ID,
-  LoginDialogBody,
-} from './LoginDialogBody';
+import { LOGIN_DESCRIPTION_ID, LOGIN_ERROR_ID } from './LoginDialogBody';
 
 /**
- * Modal đăng nhập (PLAN mục 15.1), bản TẠM của Phase 2: đủ luồng và trợ năng, chưa có tranh,
- * chip giỏ hàng, sheet cho mobile và nút Google theo asset chính thức (Phase 3).
- * Mở khi URL có `?login=1` và người dùng chưa đăng nhập.
+ * Trạng thái và hành động của hộp đăng nhập, đọc từ URL (`?login=1…`) và phiên đăng nhập.
+ * Tách khỏi LoginDialog để phần giao diện chỉ còn việc vẽ.
  */
-export function LoginDialog() {
+export function useLoginDialog() {
   const location = useLocation();
   const navigate = useNavigate();
   const { status } = useSession();
@@ -30,14 +23,10 @@ export function LoginDialog() {
 
   const request = readLoginRequest(location.search);
   const isOpen = request !== null && status === 'signed-out';
-  const { dialogRef, backdropHandlers, close } = useModalDialog(isOpen, continueButtonRef);
+  // Đã đăng nhập mà URL vẫn đòi mở hộp: đi thẳng tới nơi muốn tới.
+  const redirectTo = request && status === 'signed-in' ? request.returnTo : null;
 
-  // Đã đăng nhập mà URL vẫn đòi mở modal: đi thẳng tới nơi muốn tới.
-  if (request && status === 'signed-in') {
-    return <Navigate to={request.returnTo} replace />;
-  }
-
-  function handleClose() {
+  function close() {
     signIn.clearError();
     if (!readLoginRequest(location.search)) return;
     // App tự mở bằng một bước push thì lùi lại một bước, để nút Back không bị dư một trang.
@@ -45,7 +34,7 @@ export function LoginDialog() {
     else navigate({ search: stripLoginParams(location.search) }, { replace: true });
   }
 
-  function handleContinue() {
+  function continueWithGoogle() {
     if (!request) return;
     // Cờ đặt đơn tiếp chỉ lấy từ history state do app đặt, không lấy từ URL.
     const resumeCheckout = readResumeCheckout(location.state);
@@ -58,22 +47,15 @@ export function LoginDialog() {
     ? `${LOGIN_ERROR_ID} ${LOGIN_DESCRIPTION_ID}`
     : LOGIN_DESCRIPTION_ID;
 
-  return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={LOGIN_TITLE_ID}
-      aria-describedby={describedBy}
-      onClose={handleClose}
-      {...backdropHandlers}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border-2 border-foreground bg-background p-0 text-foreground backdrop:bg-black/50"
-    >
-      <LoginDialogBody
-        errorKind={errorKind}
-        isRedirecting={signIn.isRedirecting}
-        continueButtonRef={continueButtonRef}
-        onContinue={handleContinue}
-        onClose={close}
-      />
-    </dialog>
-  );
+  return {
+    isOpen,
+    redirectTo,
+    errorKind,
+    describedBy,
+    isRedirecting: signIn.isRedirecting,
+    continueButtonRef,
+    close,
+    continueWithGoogle,
+    clearError: signIn.clearError,
+  };
 }

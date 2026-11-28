@@ -3,10 +3,309 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#F6EFE0" />
     <title>Cơm Trưa nhà mình</title>
+    <!-- Chỉ preload weight quan trọng nhất: Baloo 2 800 của tên app và tiêu đề. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/baloo-2/files/baloo-2-vietnamese-800-normal.woff2"
+    />
+    <!-- CSS nối thẳng từ đây (không import trong JS) để màn chờ tĩnh bên dưới có style ngay. -->
+    <link rel="stylesheet" href="/src/client/styles/index.css" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!--
+        Màn chờ tĩnh (PLAN mục 15.10): hiện ngay khi HTML và CSS về, trước khi JS tải xong.
+        React thay bằng màn chờ thật ngay lần vẽ đầu tiên.
+        Đây là kết quả render của <LoadingScreenView variant="boot" />. KHÔNG sửa tay:
+        sửa component rồi chép lại đoạn HTML mà `npm test` in ra
+        (src/client/components/loading/LoadingScreenView.test.tsx).
+      -->
+      <!-- boot-screen:start -->
+      <div
+        role="status"
+        aria-live="polite"
+        aria-label="Đang dọn mâm"
+        class="@container relative isolate flex min-h-dvh flex-col overflow-hidden bg-paper text-ink"
+      >
+        <svg aria-hidden="true" class="pointer-events-none absolute inset-0 size-full">
+          <defs>
+            <pattern id="_R_1_" width="140" height="140" patternUnits="userSpaceOnUse">
+              <rect width="140" height="140" fill="#F6EFE0"></rect>
+              <path
+                d="M12 20l14 3M60 8l9 6M100 30l16-2M30 70l12 5M80 64l-10 8M118 84l12 4M18 112l15-3M66 120l10 6M104 126l-12 3"
+                stroke="#E6D8BC"
+                stroke-width="1.2"
+                stroke-linecap="round"
+              ></path>
+              <circle cx="45" cy="44" r="1.2" fill="#E2D3B6"></circle>
+              <circle cx="96" cy="100" r="1" fill="#E2D3B6"></circle>
+              <circle cx="128" cy="52" r="1.1" fill="#E2D3B6"></circle>
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#_R_1_)"></rect>
+        </svg>
+        <div
+          class="relative z-10 flex flex-1 flex-col items-center justify-center gap-[18px] px-4 pt-6 pb-[4dvh] @xl:gap-[22px]"
+        >
+          <div
+            class="h-[184px] w-[236px] rotate-[-1.5deg] rounded-[22px] border-[3px] border-ink bg-paper-raised p-2 shadow-2xl @xl:h-[230px] @xl:w-[300px] @xl:rounded-[26px] @xl:p-2.5 @xl:shadow-3xl"
+          >
+            <div
+              class="relative size-full overflow-hidden rounded-[14px] border-2 border-son leading-none @xl:rounded-2xl"
+            >
+              <svg aria-hidden="true" class="absolute inset-0 size-full">
+                <defs>
+                  <pattern
+                    id="_R_16_"
+                    width="32"
+                    height="48"
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="scale(1)"
+                  >
+                    <rect width="32" height="48" fill="#ECDBA9"></rect>
+                    <path
+                      d="M1 4h14M1 9h14M1 14h14M20 1v14M25 1v14M30 1v14M4 19v14M9 19v14M14 19v14M17 22h14M17 27h14M17 32h14"
+                      stroke="#D3B979"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    ></path>
+                    <rect y="38" width="32" height="6" fill="#B8322A"></rect>
+                    <path
+                      d="M0 41h32"
+                      stroke="#ECDBA9"
+                      stroke-width="1"
+                      stroke-dasharray="3 3"
+                    ></path>
+                  </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#_R_16_)"></rect></svg
+              ><svg
+                viewBox="0 -14 80 80"
+                fill="none"
+                stroke="#23201C"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="absolute top-1/2 left-1/2 block size-[150px] -translate-x-1/2 -translate-y-[calc(50%-5px)] @xl:size-[190px] @xl:-translate-y-[calc(50%-7px)]"
+                aria-hidden="true"
+              >
+                <path
+                  d="M32 8c-3-4 3-6 0-10"
+                  stroke-width="1.8"
+                  class="animate-steam transform-fill"
+                ></path>
+                <path
+                  d="M40 6c-3-4 3-6 0-10"
+                  stroke-width="1.8"
+                  class="animate-steam [animation-delay:0.5s] transform-fill"
+                ></path>
+                <path
+                  d="M48 8c-3-4 3-6 0-10"
+                  stroke-width="1.8"
+                  class="animate-steam [animation-delay:1s] transform-fill"
+                ></path>
+                <ellipse
+                  cx="40"
+                  cy="61"
+                  rx="24"
+                  ry="3"
+                  fill="rgba(35,32,28,0.2)"
+                  stroke="none"
+                ></ellipse>
+                <path d="M15 30C17 19 28 13 40 13s23 6 25 17Z" fill="#FFFFFF"></path>
+                <path
+                  d="M29 24c4-5 18-5 22 0-4 6-18 6-22 0Z"
+                  fill="#D49A3A"
+                  stroke-width="1.6"
+                ></path>
+                <path d="M45 19.5c2-2 4-2 5 0" stroke="#4F8A3E" stroke-width="2"></path>
+                <path d="M22 27l1.8.8M57 27l1.8-.8M38 16.5l1.5.6" stroke-width="1.4"></path>
+                <path d="M8 30h64c-2 16-14 26-32 26S10 46 8 30Z" fill="#FFFFFF"></path>
+                <path d="M10.5 35h59" stroke="#2B5C8A" stroke-width="2.6"></path>
+                <path
+                  d="M17 43q3.5-4 7 0t7 0t7 0t7 0t7 0t7 0"
+                  stroke="#2B5C8A"
+                  stroke-width="1.8"
+                ></path>
+                <path d="M31 56h18l-2 5H33Z" fill="#FFFFFF"></path>
+                <path d="M49 3l27 21M55 1l23 18" stroke="#9E2A22" stroke-width="2.6"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="mt-1.5 flex items-baseline gap-2 whitespace-nowrap @xl:mt-2 @xl:gap-2.5">
+            <span class="font-display text-4xl leading-none font-extrabold @xl:text-[46px]"
+              >Cơm Trưa</span
+            ><span class="font-hand text-3xl leading-none text-son @xl:text-[38px]">nhà mình</span>
+          </div>
+          <p
+            class="m-0 flex items-end gap-[3px] font-hand text-[26px] leading-none text-ink-soft [--dot-lift:-6px] @xl:gap-1 @xl:text-3xl @xl:[--dot-lift:-7px]"
+          >
+            <span>Đang dọn mâm</span
+            ><span aria-hidden="true" class="inline-flex"
+              ><span class="inline-block animate-dot">.</span
+              ><span class="inline-block animate-dot [animation-delay:0.15s]">.</span
+              ><span class="inline-block animate-dot [animation-delay:0.3s]">.</span></span
+            >
+          </p>
+          <div
+            aria-hidden="true"
+            class="h-3 w-[230px] max-w-full overflow-hidden rounded-full border-[2.5px] border-ink bg-paper-raised shadow-sm [--stripe-width:7px] @xl:h-3.5 @xl:w-[300px] @xl:shadow-md @xl:[--stripe-width:8px]"
+          >
+            <span class="block h-full w-2/5 animate-slide lua-stripes"></span>
+          </div>
+          <div class="relative flex flex-col items-center">
+            <span
+              class="flex max-w-[300px] items-center gap-2 rounded-2xl border-2 border-ink bg-paper-raised px-3.5 py-2 text-center text-[13.5px] leading-[1.4] font-semibold shadow-sm @xl:max-w-none @xl:rounded-full @xl:px-4 @xl:text-[14.5px]"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                class="hidden size-[18px] flex-none fill-lua text-ink @xl:block"
+              >
+                <path
+                  d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9Z"
+                ></path></svg
+              >Mẹo nhỏ: đặt sớm kẻo hết món ngon!</span
+            >
+          </div>
+        </div>
+        <div class="relative">
+          <svg
+            viewBox="0 0 390 130"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            class="block h-[130px] w-full @xl:hidden"
+          >
+            <path
+              d="M0 130V70C14 22 34 18 46 58C58 14 84 10 96 54C110 30 126 26 138 60C152 16 176 12 190 56C204 34 220 30 232 62C246 20 272 16 286 58C298 36 318 32 330 62C344 40 364 36 390 56V130Z"
+              fill="#B9D1C2"
+              stroke="#23201C"
+              stroke-width="1.4"
+            ></path>
+            <path
+              d="M0 130V92C20 62 40 58 58 84C76 52 102 50 120 84C138 64 156 60 172 88C192 56 220 54 238 86C256 68 276 64 292 90C310 60 336 58 354 88C368 76 380 72 390 80V130Z"
+              fill="#6E9E8A"
+              stroke="#23201C"
+              stroke-width="1.6"
+            ></path>
+            <rect x="0" y="104" width="390" height="26" fill="#8FBCC2"></rect>
+            <path d="M0 104H390" stroke="#23201C" stroke-width="1.6"></path></svg
+          ><svg
+            viewBox="0 0 1280 170"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            class="hidden h-[170px] w-full @xl:block"
+          >
+            <path
+              d="M0 170V96C40 30 70 26 96 88C120 18 160 14 184 82C210 44 236 40 258 92C290 24 330 18 356 86C380 52 404 48 424 94C452 28 492 22 516 88C540 46 566 42 588 92C620 22 660 16 686 84C712 42 738 38 760 92C792 26 832 20 856 88C880 50 906 46 926 94C956 24 996 18 1020 86C1046 44 1072 40 1094 92C1126 26 1166 20 1190 88C1214 54 1240 50 1280 92V170Z"
+              fill="#B9D1C2"
+              stroke="#23201C"
+              stroke-width="1.6"
+            ></path>
+            <path
+              d="M0 170V124C50 80 80 76 110 116C150 72 190 68 220 116C260 86 300 82 330 120C380 74 420 70 450 116C490 84 530 80 560 118C610 72 650 68 680 116C720 86 760 82 790 120C840 76 880 72 910 116C950 86 990 82 1020 118C1070 74 1110 70 1140 116C1180 90 1230 86 1280 118V170Z"
+              fill="#6E9E8A"
+              stroke="#23201C"
+              stroke-width="1.8"
+            ></path>
+            <rect x="0" y="138" width="1280" height="32" fill="#8FBCC2"></rect>
+            <path d="M0 138H1280" stroke="#23201C" stroke-width="1.8"></path>
+          </svg>
+          <div
+            aria-hidden="true"
+            class="absolute bottom-2.5 left-1/2 -ml-[45px] w-[90px] animate-row [--row-reach:70px] [animation-duration:6s] @xl:bottom-3.5 @xl:-ml-[60px] @xl:w-[120px] @xl:[--row-reach:140px] @xl:[animation-duration:7s]"
+          >
+            <svg
+              viewBox="0 0 120 52"
+              aria-hidden="true"
+              class="block h-auto w-full animate-bob [--bob-lift:-2px] @xl:[--bob-lift:-3px]"
+            >
+              <path
+                d="M4 38C30 50 90 50 116 38L108 46C90 54 30 54 12 46Z"
+                fill="#6B4423"
+                stroke="#23201C"
+                stroke-width="2"
+                stroke-linejoin="round"
+              ></path>
+              <path
+                d="M66 38L63 18H75L77 38Z"
+                fill="#6E5136"
+                stroke="#23201C"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              ></path>
+              <circle
+                cx="70"
+                cy="13"
+                r="4.5"
+                fill="#E9C9A3"
+                stroke="#23201C"
+                stroke-width="1.4"
+              ></circle>
+              <path
+                d="M56 14L70 1L84 14Z"
+                fill="#EFDCA6"
+                stroke="#23201C"
+                stroke-width="1.8"
+                stroke-linejoin="round"
+              ></path>
+              <path
+                d="M75 22L96 52"
+                stroke="#23201C"
+                stroke-width="2.2"
+                stroke-linecap="round"
+              ></path>
+              <path
+                d="M30 40c-4-3 0-8 6-8s10 5 6 8"
+                fill="#FFFFFF"
+                stroke="#23201C"
+                stroke-width="1.6"
+              ></path>
+              <path
+                d="M32 30c-2-3 2-4 0-7M38 30c-2-3 2-4 0-7"
+                fill="none"
+                stroke="#23201C"
+                stroke-width="1.4"
+                stroke-linecap="round"
+              ></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <!-- boot-screen:end -->
+      <!-- Dự phòng khi JS không chạy được: hiện sau 10 giây (xem `boot-fallback` trong motion.css). -->
+      <p
+        class="fixed inset-x-0 bottom-6 z-10 m-0 boot-fallback px-4 text-center text-[15px] text-ink-soft"
+      >
+        Mâm dọn lâu quá?
+        <a
+          href="/"
+          class="inline-flex min-h-11 items-center px-2 font-semibold text-son-dark underline underline-offset-4"
+          >Tải lại trang</a
+        >
+      </p>
+    </div>
+    <noscript>
+      <p class="m-0 p-6 text-center font-semibold text-ink">
+        Cơm Trưa nhà mình cần bật JavaScript để chạy. Bạn bật lên rồi tải lại trang nhé.
+      </p>
+    </noscript>
     <script type="module" src="/src/client/main.tsx"></script>
   </body>
 </html>

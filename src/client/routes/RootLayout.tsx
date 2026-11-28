@@ -1,9 +1,11 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { LoginDialog } from '@client/components/LoginDialog';
+import { RouteProgressBar } from '@client/components/loading/RouteProgressBar';
+import { LoginDialog } from '@client/components/login/LoginDialog';
 import { readAuthError } from '@client/lib/auth-error';
 import { buildLoginSearch, HOME_PATH } from '@client/lib/login-intent';
 
-// Khung chung của mọi trang: nội dung trang + modal đăng nhập (mở theo `?login=1`).
+// Khung chung của mọi trang: thanh chuyển trang + nội dung trang + modal đăng nhập
+// (mở theo `?login=1`).
 export function RootLayout() {
   const location = useLocation();
 
@@ -19,6 +21,7 @@ export function RootLayout() {
 
   return (
     <>
+      <RouteProgressBar />
       <Outlet />
       <LoginDialog />
     </>
