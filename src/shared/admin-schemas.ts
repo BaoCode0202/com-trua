@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import { BANKS } from './banks';
+import { z } from './zod';
+import { ACCOUNT_NO_PATTERN, isKnownBankBin, normalizeAccountName } from './bank-account';
 import { parseVndInput } from './money';
 import { intervalToMinutes } from './time';
 
@@ -9,8 +9,6 @@ const MIN_PRICE = 1000;
 const MAX_PRICE = 1_000_000;
 const MAX_QUOTA = 1000;
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
-const ACCOUNT_NO = /^\d{4,20}$/;
-const BANK_BINS: ReadonlySet<string> = new Set(BANKS.map((bank) => bank.bin));
 
 /** Ô số của form (giá trị number, NaN khi bỏ trống hoặc gõ sai): báo lỗi bằng tiếng Việt. */
 function wholeNumber() {
@@ -69,17 +67,8 @@ export const menuItemQuotaSchema = z
     return Number(value);
   });
 
-/** Tên chủ tài khoản kiểu ngân hàng: chữ in hoa, không dấu, VD "NGUYEN VAN DUC". */
-export function normalizeAccountName(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
-    .toUpperCase()
-    .trim()
-    .replace(/\s+/g, ' ');
-}
+// Giữ để các nơi cũ vẫn import được từ đây; hàm nằm ở bank-account.ts.
+export { normalizeAccountName };
 
 /** Các cột của bảng `settings` mà trang Cài đặt sửa. */
 export interface SettingsRow {
@@ -107,13 +96,13 @@ export const settingsFormSchema = z
     deliveryTime: z.union([z.literal(''), z.string().regex(CLOCK, 'Giờ dạng HH:MM, VD 12:00')]),
     bankBin: z.union([
       z.literal(''),
-      z.string().refine((bin) => BANK_BINS.has(bin), 'Chọn ngân hàng trong danh sách'),
+      z.string().refine((bin) => isKnownBankBin(bin), 'Chọn ngân hàng trong danh sách'),
     ]),
     bankAccountNo: z
       .string()
       .trim()
       .refine(
-        (value) => value === '' || ACCOUNT_NO.test(value),
+        (value) => value === '' || ACCOUNT_NO_PATTERN.test(value),
         'Số tài khoản chỉ gồm 4–20 chữ số',
       ),
     bankAccountName: z.string().trim().max(50, 'Tối đa 50 ký tự'),

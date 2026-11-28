@@ -14,11 +14,17 @@ import {
 import { IconBadge } from '@client/components/ui/icon-badge';
 import { Skeleton } from '@client/components/ui/skeleton';
 import { useCancelOrder, usePendingOrder } from '@client/hooks/useOrders';
+import { ApiError } from '@client/lib/api';
 import { describeError } from '@client/lib/describe-error';
-import { orderPayPath } from '@client/lib/orders/order-paths';
+import { MY_ORDERS_PATH, orderPayPath } from '@client/lib/orders/order-paths';
 import type { PendingOrderRef } from '@client/lib/orders/orders-repository';
 import { showToast } from '@client/lib/toast';
+import { ERROR_CODES } from '@shared/errors';
 import { cartFocusTarget } from './cart-focus';
+
+function needsRefundAccount(error: unknown): boolean {
+  return error instanceof ApiError && error.code === ERROR_CODES.NEED_REFUND_ACCOUNT;
+}
 
 interface PendingOrderDialogProps {
   open: boolean;
@@ -96,6 +102,17 @@ export function PendingOrderDialog({ open, onClose }: PendingOrderDialogProps) {
       onClose();
     } catch (error) {
       setCancelled(null);
+      if (needsRefundAccount(error)) {
+        // Đơn chờ đã chuyển một phần tiền: hủy ở "Đơn của tôi", nơi có form tài khoản nhận hoàn.
+        onClose();
+        showToast({
+          kind: 'warning',
+          title: `Đơn ${target.code} đã chuyển một phần tiền`,
+          description: 'Hủy ở "Đơn của tôi" và để lại tài khoản để nhận lại tiền nhé.',
+        });
+        void navigate(MY_ORDERS_PATH);
+        return;
+      }
       showToast({ kind: 'error', title: describeError(error) });
     }
   }

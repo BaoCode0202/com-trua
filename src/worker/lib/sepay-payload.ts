@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from '@shared/zod';
 
 // Dữ liệu SePay gửi tới webhook (developer.sepay.vn › Webhooks › Tích hợp). Đã qua chữ ký HMAC
 // nhưng vẫn kiểm tra kiểu trước khi đưa vào database: sai dạng thì trả 400 ngay, không để hàm

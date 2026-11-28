@@ -1,5 +1,5 @@
 import { ADMIN_NOTE_CLASS } from '@client/components/admin/admin-classes';
-import { FormField } from '@client/components/admin/FormField';
+import { FormField } from '@client/components/ui/form-field';
 import { Input } from '@client/components/ui/input';
 import { SettingsCard } from './SettingsCard';
 import type { SettingsFormApi } from './settings-form-types';

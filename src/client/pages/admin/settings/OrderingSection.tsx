@@ -1,6 +1,6 @@
 import { Controller } from 'react-hook-form';
 import { ADMIN_NOTE_CLASS } from '@client/components/admin/admin-classes';
-import { FormField } from '@client/components/admin/FormField';
+import { FormField } from '@client/components/ui/form-field';
 import { Input } from '@client/components/ui/input';
 import { Switch } from '@client/components/ui/switch';
 import { fieldErrorText, parseIntegerInput } from '@client/lib/admin/form-input';

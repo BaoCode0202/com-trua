@@ -1,5 +1,5 @@
 import { ADMIN_NOTE_CLASS } from '@client/components/admin/admin-classes';
-import { FormField } from '@client/components/admin/FormField';
+import { FormField } from '@client/components/ui/form-field';
 import { AffixInput } from '@client/components/ui/affix-input';
 import { fieldErrorText } from '@client/lib/admin/form-input';
 import { parseVndInput } from '@shared/money';

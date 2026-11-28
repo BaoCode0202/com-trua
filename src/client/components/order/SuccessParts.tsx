@@ -125,14 +125,16 @@ export function SuccessReceipt({ order }: { order: OrderView }) {
   );
 }
 
-/** Thẻ vàng "Ghi chú của bạn" cạnh phiếu cơm; không có ghi chú thì vẫn nhắc giờ đổi ý. */
+/** Thẻ vàng "Ghi chú của bạn" cạnh phiếu cơm; không có ghi chú thì vẫn nhắc hủy ở "Đơn của tôi". */
 export function SuccessNote({ order }: { order: OrderView }) {
   return (
     <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-3 rounded-3xl border-2 border-ink bg-lua-bg px-4 py-4 shadow-md sm:gap-3.5 sm:rounded-6xl sm:border-[2.5px] sm:px-6 sm:py-[22px] sm:shadow-2xl">
       <span className="font-hand text-[22px] leading-tight">Ghi chú của bạn</span>
       <span className="font-semibold">{order.note ?? 'Không có ghi chú.'}</span>
       <span className="mt-auto text-sm leading-[1.55] text-lua-ink">
-        Cần đổi gì thì nhắn kênh #com-trua trước giờ chốt {formatVnClock(order.menuClosesAt)} nhé.
+        Đổi ý? Vào &quot;Đơn của tôi&quot; để hủy trước {formatVnClock(order.menuClosesAt)}, tiền sẽ
+        hoàn về tài khoản bạn khai báo
+        {order.serviceFee > 0 ? ` (trừ phí dịch vụ ${formatVnd(order.serviceFee)})` : ''}.
       </span>
     </div>
   );

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRef, useState, type RefObject } from 'react';
 import { useForm, type FieldErrors, type UseFormRegister } from 'react-hook-form';
-import { FormField } from '@client/components/admin/FormField';
+import { FormField } from '@client/components/ui/form-field';
 import { AffixInput } from '@client/components/ui/affix-input';
 import { Button } from '@client/components/ui/button';
 import {

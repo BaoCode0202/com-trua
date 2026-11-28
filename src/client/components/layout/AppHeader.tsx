@@ -1,10 +1,12 @@
 import { Link, NavLink } from 'react-router';
 import { BrandMark, BrandWordmark } from '@client/components/brand/BrandLogo';
 import { Button } from '@client/components/ui/button';
+import { Icon } from '@client/components/ui/icon';
 import { useAccountName } from '@client/hooks/useAccountName';
 import { useOpenLoginDialog } from '@client/hooks/useOpenLoginDialog';
 import { useSession } from '@client/hooks/useSession';
 import { HOME_PATH } from '@client/lib/login-intent';
+import { MY_ORDERS_PATH } from '@client/lib/orders/order-paths';
 import { getInitials } from '@client/lib/person-name';
 import { cn } from '@client/lib/utils';
 
@@ -36,9 +38,18 @@ function navLinkClass({ isActive }: { isActive: boolean }): string {
   );
 }
 
+// Mobile không đủ chỗ cho chữ (DonCuaToiMobile chỉ vẽ logo và ô tài khoản): "Đơn của tôi" thu lại
+// thành nút tròn có icon phiếu đơn, cùng cỡ với ô tài khoản.
+function mobileOrdersLinkClass({ isActive }: { isActive: boolean }): string {
+  return cn(
+    'flex size-11 flex-none items-center justify-center rounded-full border-2 border-ink shadow-sm sm:hidden',
+    isActive ? 'bg-ink text-paper-raised' : 'bg-paper-raised text-ink',
+  );
+}
+
 /**
- * Header chung (NinhBinh, DangNhap). Chưa đăng nhập: nút "Đăng nhập" viền mực mở hộp đăng nhập
- * ngay trên trang đang xem. Đã đăng nhập: ô tài khoản.
+ * Header chung (NinhBinh, DangNhap, DonCuaToi). Chưa đăng nhập: nút "Đăng nhập" viền mực mở hộp
+ * đăng nhập ngay trên trang đang xem. Đã đăng nhập: link "Đơn của tôi" và ô tài khoản.
  */
 export function AppHeader() {
   const { status, session } = useSession();
@@ -62,11 +73,25 @@ export function AppHeader() {
             </span>
           </span>
         </Link>
-        <nav aria-label="Điều hướng chính" className="flex items-center gap-2.5">
+        <nav aria-label="Điều hướng chính" className="flex items-center gap-2 sm:gap-2.5">
           <NavLink to={HOME_PATH} end className={navLinkClass}>
             Mâm hôm nay
           </NavLink>
-          {status === 'signed-in' && <AccountBadge name={accountName} />}
+          {status === 'signed-in' && (
+            <>
+              <NavLink to={MY_ORDERS_PATH} className={navLinkClass}>
+                Đơn của tôi
+              </NavLink>
+              <NavLink
+                to={MY_ORDERS_PATH}
+                aria-label="Đơn của tôi"
+                className={mobileOrdersLinkClass}
+              >
+                <Icon name="receipt" className="size-[22px]" />
+              </NavLink>
+              <AccountBadge name={accountName} />
+            </>
+          )}
           {status === 'signed-out' && (
             <Button variant="outline" size="pill" onClick={openLoginDialog}>
               Đăng nhập

@@ -63,7 +63,7 @@ do $$ begin
   perform cancel_order('00000000-0000-0000-0000-000000000002', (select id from orders where user_id='00000000-0000-0000-0000-000000000002'));
   raise exception 'FAIL 7';
 exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 7a: %', sqlerrm; end $$;
-update profiles set refund_bank_code='MB', refund_account_no='0123456789', refund_account_name='NGUYEN THI LAN' where email='lan@ticketbox.vn';
+update profiles set refund_bank_code='970422', refund_account_no='0123456789', refund_account_name='NGUYEN THI LAN' where email='lan@ticketbox.vn';
 select status, cancelled_by from cancel_order('00000000-0000-0000-0000-000000000002', (select id from orders where user_id='00000000-0000-0000-0000-000000000002'));
 select id, taken from daily_menu_items order by id;
 select r.reason, r.amount, r.to_account_no, o.code from refunds r left join orders o on o.id=r.order_id order by r.id;
@@ -75,7 +75,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002', false);
 select 'lan sees orders' as t, count(*) from orders;
 select 'lan sees bank_tx' as t, count(*) from bank_transactions;
-update profiles set refund_account_no='999' where id = auth.uid();
+update profiles set refund_account_no='9990001' where id = auth.uid();
 do $$ begin update profiles set role='admin' where id = auth.uid(); raise exception 'FAIL 8a';
 exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8a: %', sqlerrm; end $$;
 do $$ begin perform create_order(auth.uid(), 1, '[]', null, 'x'); raise exception 'FAIL 8b';
@@ -115,7 +115,7 @@ drop table zz_default_privilege_probe;
 -- 10. Phí dịch vụ khi hủy / hết hạn (migration 006). Chạy TRƯỚC mục 9 vì cần menu còn mở.
 --     Món 1 (Cơm gà) 45.000đ + phí 2.000đ = 47.000đ mỗi đơn.
 update settings set service_fee = 2000;
-update profiles set refund_bank_code='MB', refund_account_no='111222333', refund_account_name='BARO' where email='baro@ticketbox.vn';
+update profiles set refund_bank_code='970422', refund_account_no='111222333', refund_account_name='BARO' where email='baro@ticketbox.vn';
 -- 10a. Người đặt tự hủy đơn đã trả đủ: hoàn tiền món, không hoàn phí
 select id, code, total from create_order('00000000-0000-0000-0000-000000000001', 1, '[{"menu_item_id":1,"qty":1}]', null, 'f1') \gset f1_
 select apply_bank_transaction(jsonb_build_object('id',101,'transferAmount',47000,'content',:'f1_code')) as f1_pay;
@@ -420,6 +420,71 @@ do $$ begin
   raise exception 'FAIL 14d';
 exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'HAS_PENDING_ORDER' then raise exception 'FAIL 14d: %', sqlerrm; end if;
   raise notice 'OK 14d đơn còn hạn vẫn chặn đơn chờ thứ hai: %', sqlerrm; end $$;
+
+-- 15. Tài khoản nhận hoàn trong hồ sơ (migration 011) và hủy đơn đã trả (Phase 7)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+do $$ begin update profiles set refund_bank_code = 'MB', refund_account_no = '0123456789', refund_account_name = 'MINH' where id = auth.uid(); raise exception 'FAIL 15a';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%profiles_refund_bank_code_format%' then raise exception 'FAIL 15a: %', sqlerrm; end if; raise notice 'OK 15a ngân hàng phải là BIN 6 số'; end $$;
+do $$ begin update profiles set refund_account_no = '0123456789' where id = auth.uid(); raise exception 'FAIL 15b';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%profiles_refund_account_complete%' then raise exception 'FAIL 15b: %', sqlerrm; end if; raise notice 'OK 15b thiếu ngân hàng hoặc tên thì không lưu được'; end $$;
+do $$ begin update profiles set refund_bank_code = '970422', refund_account_no = '12', refund_account_name = 'MINH' where id = auth.uid(); raise exception 'FAIL 15c';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%profiles_refund_account_no_format%' then raise exception 'FAIL 15c: %', sqlerrm; end if; raise notice 'OK 15c số tài khoản 4–20 chữ số'; end $$;
+update profiles set refund_bank_code = '970422', refund_account_no = '5550001', refund_account_name = 'NGUYEN VAN MINH' where id = auth.uid();
+select case when (select refund_account_no = '5550001' from profiles where id = '00000000-0000-0000-0000-000000000003')
+  then 'OK 15d lưu được tài khoản nhận hoàn của chính mình' else 'FAIL 15d' end;
+-- 15e. Không sửa được tài khoản nhận hoàn của người khác (RLS: 0 dòng)
+update profiles set refund_account_no = '6660001' where id = '00000000-0000-0000-0000-000000000005';
+reset role;
+select case when (select refund_account_no is null from profiles where id = '00000000-0000-0000-0000-000000000005')
+  then 'OK 15e không sửa được tài khoản của người khác' else 'FAIL 15e' end;
+-- 15f. Hủy đơn đã trả: chưa có tài khoản thì chặn; lưu rồi thì hủy, trả suất, dòng hoàn đủ thông tin nhận
+update settings set service_fee = 2000;
+select id as o15, code as c15, total as t15 from create_order('00000000-0000-0000-0000-000000000005', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 2)), null, 'm15') \gset
+select apply_bank_transaction(jsonb_build_object('id', 1501, 'transferAmount', :t15, 'code', :'c15', 'content', :'c15',
+  'transactionDate', :'tx_now')) as r15 \gset
+select taken as taken15 from daily_menu_items where id = :i13 \gset
+do $$ begin perform cancel_order('00000000-0000-0000-0000-000000000005', (select id from orders where idempotency_key = 'm15')); raise exception 'FAIL 15f';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'NEED_REFUND_ACCOUNT' then raise exception 'FAIL 15f: %', sqlerrm; end if; raise notice 'OK 15f đơn đã trả mà chưa có tài khoản: chặn hủy'; end $$;
+update profiles set refund_bank_code = '970436', refund_account_no = '0441000123456', refund_account_name = 'TRAN VAN TUAN'
+ where id = '00000000-0000-0000-0000-000000000005';
+select status as s15 from cancel_order('00000000-0000-0000-0000-000000000005', :'o15') \gset
+select case when :'r15' = 'matched' and :'s15' = 'cancelled'
+             and (select taken = :taken15 - 2 from daily_menu_items where id = :i13)
+             and exists (select 1 from refunds where order_id = :'o15' and reason = 'user_cancel'
+                           and amount = :t15 - 2000 and status = 'pending'
+                           and to_bank_code = '970436' and to_account_no = '0441000123456'
+                           and to_account_name = 'TRAN VAN TUAN')
+  then 'OK 15g hủy đơn đã trả: trả suất, hoàn (trừ phí) về đúng tài khoản đã lưu' else 'FAIL 15g' end;
+update settings set service_fee = 0;
+-- 15h. Tên chủ tài khoản chỉ toàn khoảng trắng: không lưu được
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+do $$ begin update profiles set refund_account_name = '   ' where id = auth.uid(); raise exception 'FAIL 15h';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm not like '%profiles_refund_account_name_length%' then raise exception 'FAIL 15h: %', sqlerrm; end if; raise notice 'OK 15h tên toàn khoảng trắng bị chặn'; end $$;
+reset role;
+-- 15i. Dòng hoàn tạo khi chưa có tài khoản (chuyển thừa): lưu tài khoản xong thì dòng đó có chỗ nhận
+insert into auth.users (id, email, raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000006','hai@ticketbox.vn','{"full_name":"Hải"}');
+select id as o15i, code as c15i, total as t15i from create_order('00000000-0000-0000-0000-000000000006', :m13,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i13, 'qty', 1)), null, 'm15i') \gset
+select apply_bank_transaction(jsonb_build_object('id', 1502, 'transferAmount', :t15i + 4000, 'code', :'c15i', 'content', :'c15i',
+  'transactionDate', :'tx_now')) as r15i \gset
+select case when (select to_account_no is null from refunds where order_id = :'o15i' and reason = 'overpaid')
+  then 'OK 15i1 chuyển thừa khi chưa có tài khoản: dòng hoàn chưa có chỗ nhận' else 'FAIL 15i1' end;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000006', false);
+update profiles set refund_bank_code = '970422', refund_account_no = '7770001', refund_account_name = 'LE VAN HAI' where id = auth.uid();
+reset role;
+select case when (select to_bank_code = '970422' and to_account_no = '7770001' and to_account_name = 'LE VAN HAI'
+                    from refunds where order_id = :'o15i' and reason = 'overpaid')
+  then 'OK 15i2 lưu tài khoản xong: dòng hoàn đang chờ được điền tài khoản' else 'FAIL 15i2' end;
+-- 15j. Đổi tài khoản lần nữa: dòng đã có tài khoản thì giữ nguyên (admin có thể đang chuyển)
+update profiles set refund_bank_code = '970436', refund_account_no = '8880001', refund_account_name = 'LE VAN HAI'
+ where id = '00000000-0000-0000-0000-000000000006';
+select case when (select to_account_no = '7770001' from refunds where order_id = :'o15i' and reason = 'overpaid')
+  then 'OK 15j đổi tài khoản không sửa dòng hoàn đã có tài khoản' else 'FAIL 15j' end;
 
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';

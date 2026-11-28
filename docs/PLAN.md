@@ -612,6 +612,9 @@ Danh sách đơn theo ngày (mới nhất trước): mã, món, tổng, trạng 
 
 **Luồng hủy:** chưa trả → AlertDialog "Hủy đơn CMxxxx?"; đã trả mà chưa có TK nhận hoàn → Dialog form hoàn tiền (lưu profile rồi gọi hủy).
 
+- Baro chọn cách A (28/11/2026): form hoàn tiền **không** có ô "Lưu cho lần sau"; tài khoản nhập lúc hủy luôn được lưu vào hồ sơ (dòng hoàn tiền chụp tài khoản từ hồ sơ lúc tạo). Đã trả và đã có tài khoản → hỏi lại kèm "tiền về <ngân hàng> •••• 6789". Số tiền hoàn khi tự hủy = phần đã trả cho đơn trừ phí dịch vụ.
+- Migration `011_refund_account_checks.sql`: tài khoản nhận hoàn trong hồ sơ phải là BIN 6 số, số tài khoản 4–20 chữ số, tên 1–50 ký tự, điền đủ cả ba hoặc để trống cả ba.
+
 ### 15.6 Admin · Mâm hôm nay (`/admin/menu`)
 
 - Chọn ngày (mặc định hôm nay; lên menu trước cho ngày khác được, menu mở ngay khi Publish).
@@ -786,7 +789,9 @@ Mỗi phase: làm xong → `npm run typecheck && npm run lint && npm test` → c
 
 ### Phase 7 — Đơn của tôi & hủy/hoàn
 
-- [ ] `/my-orders`, form tài khoản nhận hoàn, luồng hủy (2 dialog), hiển thị trạng thái hoàn.
+- [x] `/my-orders`, form tài khoản nhận hoàn, luồng hủy (2 dialog), hiển thị trạng thái hoàn.
+- [x] Làm thêm sau review: migration `011` (CHECK tài khoản nhận hoàn; lưu tài khoản thì điền vào các dòng hoàn còn chờ chưa có tài khoản; `cancel_order` khoá dòng đơn); bấm "Hủy đơn" thì tải lại đơn và tài khoản rồi mới chọn hộp; danh sách tự tải lại mỗi 15 giây khi còn đơn chờ; nhắc lưu tài khoản khi đang có tiền chờ hoàn; zod `jitless` để CSP không báo vi phạm.
+- [ ] Thử hủy đơn **đã trả** trên production: chờ Baro cấu hình SePay (Phase 6). Hủy đơn chưa trả thử được ngay.
 
 **Xong khi:** hủy trước 10:00 trả suất về menu; đơn đã trả tạo dòng hoàn tiền có đủ thông tin nhận.
 

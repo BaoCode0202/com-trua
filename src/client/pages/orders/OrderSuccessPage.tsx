@@ -15,13 +15,50 @@ import { useOrder } from '@client/hooks/useOrders';
 import { usePaymentSettings } from '@client/hooks/usePaymentSettings';
 import { describeError } from '@client/lib/describe-error';
 import { HOME_PATH } from '@client/lib/login-intent';
-import { orderPayPath } from '@client/lib/orders/order-paths';
+import { MY_ORDERS_PATH, orderPayPath } from '@client/lib/orders/order-paths';
 import type { OrderView } from '@client/lib/orders/orders-repository';
 import { getGivenName } from '@client/lib/person-name';
+import { cn } from '@client/lib/utils';
 import { OrderNotice, OrderSkeleton } from './OrderParts';
 
 /** Hành trình chỉ đổi theo giờ chốt: cập nhật mỗi phút là đủ. */
 const TICK_MS = 60 * 1000;
+
+const SUCCESS_LINK_CLASS = 'h-[52px] rounded-2xl px-[22px] text-lg sm:h-[54px] sm:text-[19px]';
+
+/**
+ * "Xem đơn của tôi" (son) và "Về mâm hôm nay": desktop hai nút cạnh nhau, mobile nút son rộng hết
+ * hàng, bên dưới là link chữ gạch chân (ThanhCong, ThanhCongMobile).
+ */
+function SuccessLinks() {
+  return (
+    <div className="flex w-full flex-col gap-0.5 sm:w-auto sm:flex-row sm:flex-wrap sm:gap-3.5 sm:pt-2">
+      <Link
+        to={MY_ORDERS_PATH}
+        className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), SUCCESS_LINK_CLASS)}
+      >
+        Xem đơn của tôi
+        <Icon name="arrowRight" strokeWidth={2.6} className="size-[18px] sm:size-5" />
+      </Link>
+      <Link
+        to={HOME_PATH}
+        className="flex h-11 items-center justify-center text-[14.5px] font-bold text-ink underline underline-offset-4 sm:hidden"
+      >
+        Về mâm hôm nay
+      </Link>
+      <Link
+        to={HOME_PATH}
+        className={cn(
+          buttonVariants({ variant: 'outline', size: 'lg' }),
+          SUCCESS_LINK_CLASS,
+          'hidden sm:inline-flex',
+        )}
+      >
+        Về mâm hôm nay
+      </Link>
+    </div>
+  );
+}
 
 function SuccessHero({ deliveryTime }: { deliveryTime: string | null }) {
   const givenName = getGivenName(useAccountName());
@@ -60,16 +97,7 @@ function SuccessHero({ deliveryTime }: { deliveryTime: string | null }) {
           {successIntro(deliveryTime)}
         </p>
         <ThuyenComStrip className="w-full sm:hidden" />
-        <Link
-          to={HOME_PATH}
-          className={buttonVariants({
-            variant: 'primary',
-            size: 'lg',
-          })}
-        >
-          Về mâm hôm nay
-          <Icon name="arrowRight" strokeWidth={2.6} className="size-5" />
-        </Link>
+        <SuccessLinks />
       </div>
       <ThuyenCom className="hidden max-w-[520px] flex-[1_1_420px] sm:block" />
     </section>

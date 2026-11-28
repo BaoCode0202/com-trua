@@ -1,7 +1,11 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { ADMIN_MENU_PATH } from '@client/lib/admin/admin-paths';
 import { AUTH_CALLBACK_PATH, HOME_PATH } from '@client/lib/login-intent';
-import { ORDER_PAY_ROUTE, ORDER_SUCCESS_ROUTE } from '@client/lib/orders/order-paths';
+import {
+  MY_ORDERS_PATH,
+  ORDER_PAY_ROUTE,
+  ORDER_SUCCESS_ROUTE,
+} from '@client/lib/orders/order-paths';
 import { AuthCallbackPage } from '@client/pages/AuthCallback';
 import { HomePage } from '@client/pages/Home';
 import { RouteErrorScreen } from '@client/pages/RouteErrorScreen';
@@ -26,7 +30,7 @@ async function loadAdminSettings() {
 
 const TO_ADMIN_MENU = <Navigate to={ADMIN_MENU_PATH} replace />;
 
-// Trang thanh toán và trang thành công cũng tải riêng: chỉ ai vừa đặt đơn mới cần.
+// Trang thanh toán, trang thành công và "Đơn của tôi" cũng tải riêng: trang chủ không cần.
 async function loadOrderPay() {
   const { OrderPayPage } = await import('@client/pages/orders/OrderPayPage');
   return { Component: OrderPayPage };
@@ -35,6 +39,11 @@ async function loadOrderPay() {
 async function loadOrderSuccess() {
   const { OrderSuccessPage } = await import('@client/pages/orders/OrderSuccessPage');
   return { Component: OrderSuccessPage };
+}
+
+async function loadMyOrders() {
+  const { MyOrdersPage } = await import('@client/pages/my-orders/MyOrdersPage');
+  return { Component: MyOrdersPage };
 }
 
 async function loadKitchenSink() {
@@ -63,6 +72,7 @@ export const router = createBrowserRouter([
         children: [
           { path: ORDER_PAY_ROUTE, lazy: loadOrderPay },
           { path: ORDER_SUCCESS_ROUTE, lazy: loadOrderSuccess },
+          { path: MY_ORDERS_PATH, lazy: loadMyOrders },
           {
             path: '/admin',
             element: <RequireAdmin />,

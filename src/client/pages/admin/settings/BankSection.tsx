@@ -1,8 +1,8 @@
 import { ADMIN_NOTE_CLASS } from '@client/components/admin/admin-classes';
-import { FormField } from '@client/components/admin/FormField';
-import { Input, Select } from '@client/components/ui/input';
+import { FormField } from '@client/components/ui/form-field';
+import { BankSelect } from '@client/components/bank/BankSelect';
+import { Input } from '@client/components/ui/input';
 import { normalizeAccountName } from '@shared/admin-schemas';
-import { BANKS } from '@shared/banks';
 import { SettingsCard } from './SettingsCard';
 import type { SettingsFormApi } from './settings-form-types';
 
@@ -20,14 +20,7 @@ export function BankSection({ form }: BankSectionProps) {
     <SettingsCard id="settings-bank" title="Tài khoản nhận tiền">
       <FormField id="bank-bin" label="Ngân hàng" error={errors.bankBin?.message}>
         {(a11y) => (
-          <Select {...register('bankBin')} {...a11y} className="font-semibold">
-            <option value="">Chọn ngân hàng</option>
-            {BANKS.map((bank) => (
-              <option key={bank.bin} value={bank.bin}>
-                {bank.shortName} · {bank.bin}
-              </option>
-            ))}
-          </Select>
+          <BankSelect showBin {...register('bankBin')} {...a11y} className="font-semibold" />
         )}
       </FormField>
       <div className="grid items-start gap-3 sm:grid-cols-2">

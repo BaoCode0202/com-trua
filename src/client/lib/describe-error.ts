@@ -61,6 +61,12 @@ const KNOWN_DATABASE_ERRORS: readonly KnownDatabaseError[] = [
     constraintPrefix: 'settings_',
     text: 'Có giá trị nằm ngoài giới hạn cho phép, bạn xem lại các ô rồi lưu lại nhé.',
   },
+  {
+    // Tài khoản nhận hoàn trong hồ sơ (migration 011); form đã chặn trước.
+    code: CHECK_VIOLATION,
+    constraintPrefix: 'profiles_refund_',
+    text: 'Tài khoản nhận hoàn chưa hợp lệ, bạn xem lại ngân hàng, số tài khoản và tên chủ tài khoản nhé.',
+  },
   { code: INSUFFICIENT_PRIVILEGE, text: errorMessage(ERROR_CODES.FORBIDDEN) },
   { code: JWT_EXPIRED, text: errorMessage(ERROR_CODES.UNAUTHORIZED) },
 ];

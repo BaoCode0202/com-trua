@@ -111,6 +111,18 @@ describe('describeError', () => {
     );
   });
 
+  test('explains a refund account the database refused', () => {
+    const error = {
+      code: '23514',
+      message:
+        'new row for relation "profiles" violates check constraint "profiles_refund_account_complete"',
+    };
+
+    expect(describeError(error)).toBe(
+      'Tài khoản nhận hoàn chưa hợp lệ, bạn xem lại ngân hàng, số tài khoản và tên chủ tài khoản nhé.',
+    );
+  });
+
   test('explains a write that matched nothing', () => {
     expect(describeError(new ApiError('NOT_FOUND'))).toBe(
       'Không còn thấy dữ liệu này nữa, có thể vừa bị đổi ở nơi khác. Bạn tải lại trang nhé.',

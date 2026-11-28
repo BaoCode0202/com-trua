@@ -11,3 +11,6 @@ export const ORDER_SUCCESS_ROUTE = '/orders/:orderId/success';
 export function orderSuccessPath(orderId: string): string {
   return `/orders/${encodeURIComponent(orderId)}/success`;
 }
+
+/** Trang "Đơn của tôi" (PLAN mục 15.5). */
+export const MY_ORDERS_PATH = '/my-orders';

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import type { Enums } from './db.types';
 import { MAX_NOTE_LENGTH, MAX_ORDER_LINES, MAX_QTY_PER_LINE } from './order-limits';
 
