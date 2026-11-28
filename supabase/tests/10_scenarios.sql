@@ -85,12 +85,30 @@ select 'admin sees orders' as t, count(*) from orders;
 select 'admin sees bank_tx' as t, count(*) from bank_transactions;
 insert into dishes(name, default_price) values ('Canh chua', 15000);
 reset role;
+-- Chuẩn bị cho 8g–8i (migration 005): một menu của hôm qua và một menu của hôm nay (giờ VN), mỗi menu một món riêng.
+insert into daily_menus (menu_date, status) values
+  ((now() at time zone 'Asia/Ho_Chi_Minh')::date - 1, 'closed'),
+  ((now() at time zone 'Asia/Ho_Chi_Minh')::date, 'published')
+  on conflict (menu_date) do nothing;
+insert into dishes (name, default_price) values ('Món hôm qua', 30000), ('Món hôm nay', 30000);
+insert into daily_menu_items (menu_id, dish_id, price)
+  select m.id, d.id, d.default_price from daily_menus m join dishes d
+    on (d.name = 'Món hôm qua' and m.menu_date = (now() at time zone 'Asia/Ho_Chi_Minh')::date - 1)
+    or (d.name = 'Món hôm nay' and m.menu_date = (now() at time zone 'Asia/Ho_Chi_Minh')::date);
+select id as past_menu_id from daily_menus where menu_date = (now() at time zone 'Asia/Ho_Chi_Minh')::date - 1 \gset
 set role anon;
 do $$ begin perform count(*) from orders; raise exception 'FAIL 8d';
 exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 8d anon không đọc được orders: %', sqlerrm; end $$;
 select case when (select count(*) from daily_menus where status = 'draft') = 0 then 'OK 8e anon chỉ thấy menu đã publish' else 'FAIL 8e' end;
 select case when has_column_privilege('anon', 'settings', 'bank_account_no', 'select') then 'FAIL 8f' else 'OK 8f anon không đọc được số tài khoản' end;
+select case when (select count(*) from daily_menus where menu_date < (now() at time zone 'Asia/Ho_Chi_Minh')::date) = 0 then 'OK 8g anon không thấy menu ngày cũ' else 'FAIL 8g' end;
+select case when (select count(*) from daily_menu_items where menu_id = :past_menu_id) = 0 and (select count(*) from dishes where name = 'Món hôm qua') = 0 then 'OK 8h anon không thấy món của menu ngày cũ' else 'FAIL 8h' end;
+select case when (select count(*) from daily_menus where menu_date = (now() at time zone 'Asia/Ho_Chi_Minh')::date) = 1 and (select count(*) from dishes where name = 'Món hôm nay') = 1 then 'OK 8i anon thấy menu hôm nay và món của nó' else 'FAIL 8i' end;
 reset role;
+-- 8j: bảng tạo sau migration 005 không tự mở quyền cho khách chưa đăng nhập
+create table zz_default_privilege_probe (id int);
+select case when has_table_privilege('anon', 'zz_default_privilege_probe', 'select') then 'FAIL 8j' else 'OK 8j bảng mới không tự mở cho anon' end;
+drop table zz_default_privilege_probe;
 
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';

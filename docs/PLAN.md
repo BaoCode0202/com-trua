@@ -235,7 +235,7 @@ com-trua/
 
 ## 8. Database
 
-**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) `003_service_fee.sql` (phí dịch vụ mỗi đơn) và `004_public_menu.sql` (khách chưa đăng nhập xem được mâm; khi đọc `settings` bằng anon phải select đúng các cột công khai). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
+**Nguồn sự thật:** `supabase/migrations/001_init.sql` (đã test các kịch bản, xem `supabase/tests/`), `002_dish_tag.sql` (nhãn món) `003_service_fee.sql` (phí dịch vụ mỗi đơn), `004_public_menu.sql` (khách chưa đăng nhập xem được mâm; khi đọc `settings` bằng anon phải select đúng các cột công khai) và `005_anon_hardening.sql` (khách chỉ thấy menu từ hôm nay trở đi; bảng tạo mới không tự mở quyền cho anon, cần mở thì grant rõ trong migration). **Không sửa migration đã apply**; thay đổi mới thì tạo file `00N_*.sql`.
 
 ### 8.1 Bảng
 
