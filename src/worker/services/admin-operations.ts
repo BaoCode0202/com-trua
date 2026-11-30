@@ -1,4 +1,9 @@
-import type { AssignResult, ManualRefundBody, RefundDto } from '@shared/admin-operations';
+import type {
+  AcceptSuspectResult,
+  AssignResult,
+  ManualRefundBody,
+  RefundDto,
+} from '@shared/admin-operations';
 import type { Tables } from '@shared/db.types';
 import { throwRpcFailure } from '../lib/rpc-error';
 import type { AdminDb } from './supabase';
@@ -76,4 +81,38 @@ export async function markRefundDone(db: AdminDb, refundId: number): Promise<Ref
   const { data, error } = await db.rpc('mark_refund_done', { p_refund_id: refundId });
   if (error) throwRpcFailure('mark_refund_done', error);
   return data as RefundRow;
+}
+
+/** "Ghi nhận" giao dịch nghi trùng: đúng là khoản khác → ghi như giao dịch thường (migration 014). */
+export interface SuspectDecision {
+  sepayId: number;
+  /** Admin đang thao tác: lấy từ JWT đã verify, không bao giờ từ body (CLAUDE.md quy tắc 3). */
+  adminId: string;
+  note: string;
+}
+
+export async function acceptSuspectTransaction(
+  db: AdminDb,
+  { sepayId, adminId, note }: SuspectDecision,
+): Promise<AcceptSuspectResult> {
+  const { data, error } = await db.rpc('accept_suspect_transaction', {
+    p_sepay_id: sepayId,
+    p_admin_id: adminId,
+    p_note: note,
+  });
+  if (error) throwRpcFailure('accept_suspect_transaction', error);
+  return data as AcceptSuspectResult;
+}
+
+/** "Bỏ qua" giao dịch nghi trùng: đúng là trùng, kèm lý do bắt buộc (migration 014). */
+export async function dismissSuspectTransaction(
+  db: AdminDb,
+  { sepayId, adminId, note }: SuspectDecision,
+): Promise<void> {
+  const { error } = await db.rpc('dismiss_suspect_transaction', {
+    p_sepay_id: sepayId,
+    p_admin_id: adminId,
+    p_note: note,
+  });
+  if (error) throwRpcFailure('dismiss_suspect_transaction', error);
 }

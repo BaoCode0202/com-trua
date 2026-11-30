@@ -43,6 +43,30 @@ export interface IgnoreTransactionDto {
   matchStatus: 'ignored';
 }
 
+/** "Bỏ qua" giao dịch nghi trùng (đúng là trùng): lý do bắt buộc, cùng quy tắc như bỏ qua giao dịch. */
+export const dismissSuspectBodySchema = ignoreTransactionBodySchema;
+export type DismissSuspectBody = IgnoreTransactionBody;
+
+/**
+ * "Ghi nhận" giao dịch nghi trùng (là khoản khác): ghi nhầm là cộng tiền hai lần, nên cũng bắt buộc
+ * lý do (review Phase 10). Cùng quy tắc như bỏ qua.
+ */
+export const acceptSuspectBodySchema = ignoreTransactionBodySchema;
+export type AcceptSuspectBody = IgnoreTransactionBody;
+
+/** Kết quả "Ghi nhận" giao dịch nghi trùng: như ghi một giao dịch mới (record_bank_transaction, 014). */
+export type AcceptSuspectResult =
+  'matched' | 'underpaid' | 'late_payment' | 'duplicate_payment' | 'no_order' | 'duplicate';
+
+export interface AcceptSuspectDto {
+  result: AcceptSuspectResult;
+}
+
+export interface DismissSuspectDto {
+  sepayId: number;
+  resolution: 'dismissed';
+}
+
 /** Kết quả gán giao dịch (như apply_payment trong database). */
 export type AssignResult = 'matched' | 'underpaid' | 'late_payment' | 'duplicate_payment';
 

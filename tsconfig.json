@@ -3,7 +3,8 @@
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" },
-    { "path": "./tsconfig.worker.json" }
+    { "path": "./tsconfig.worker.json" },
+    { "path": "./tsconfig.e2e.json" }
   ],
   // `paths` ở đây chỉ để công cụ (shadcn CLI) đọc alias; tsc dùng paths trong từng tsconfig con.
   "compilerOptions": {

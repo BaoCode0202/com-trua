@@ -6,15 +6,20 @@ import {
   fetchBacklogCounts,
   fetchOrdersBoard,
   fetchPendingRefunds,
+  fetchSuspectTransactions,
   fetchUnmatchedTransactions,
 } from '@client/lib/admin/orders-board-repository';
 import { postApi } from '@client/lib/api';
-import { supabase } from '@client/lib/supabase';
+import { watchTableChanges } from '@client/lib/supabase';
 import type { AdminMenuDto } from '@shared/admin-api';
 import type {
+  AcceptSuspectBody,
+  AcceptSuspectDto,
   AdminCancelBody,
   AssignTransactionBody,
   AssignTransactionDto,
+  DismissSuspectBody,
+  DismissSuspectDto,
   IgnoreTransactionBody,
   IgnoreTransactionDto,
   ManualRefundBody,
@@ -31,6 +36,7 @@ export const adminOrdersKeys = {
   board: (menuDate: string) => ['admin', 'orders', 'board', menuDate] as const,
   refunds: ['admin', 'orders', 'refunds'] as const,
   transactions: ['admin', 'orders', 'transactions'] as const,
+  suspects: ['admin', 'orders', 'suspects'] as const,
   backlog: ['admin', 'orders', 'backlog'] as const,
 };
 
@@ -40,6 +46,13 @@ const POLL_INTERVAL_MS = 20 * 1000;
 const BACKLOG_POLL_INTERVAL_MS = 60 * 1000;
 /** Một lần tiền về sinh vài thay đổi liền nhau (giao dịch, đơn, dòng hoàn): gộp lại tải một lần. */
 const REALTIME_DEBOUNCE_MS = 300;
+/** Bảng trang vận hành nghe Realtime (admin thấy mọi dòng nhờ RLS). */
+const ADMIN_ORDERS_TABLES = [
+  { table: 'orders' },
+  { table: 'refunds' },
+  { table: 'bank_transactions' },
+  { table: 'bank_transaction_suspects' },
+] as const;
 
 /** Menu và đơn của một ngày ("YYYY-MM-DD", giờ VN): tab Gửi quán và Phát cơm. */
 export function useOrdersBoard(menuDate: string) {
@@ -68,12 +81,23 @@ export function useUnmatchedTransactions() {
   });
 }
 
-/** Số việc còn tồn (cần hoàn + giao dịch chưa khớp) cho huy hiệu cạnh mục "Đơn hàng". */
+/** Giao dịch nghi trùng chưa xử lý (migration 013, 014), hiện ở tab Giao dịch chưa khớp. */
+export function useSuspectTransactions() {
+  return useQuery({
+    queryKey: adminOrdersKeys.suspects,
+    queryFn: fetchSuspectTransactions,
+    refetchInterval: POLL_INTERVAL_MS,
+  });
+}
+
+/**
+ * Số việc còn tồn (cần hoàn + giao dịch chưa khớp + nghi trùng) cho huy hiệu cạnh mục "Đơn hàng".
+ */
 export function useBacklogCount() {
   return useQuery({
     queryKey: adminOrdersKeys.backlog,
     queryFn: fetchBacklogCounts,
-    select: (counts) => backlogCount(counts.refunds, counts.transactions),
+    select: backlogCount,
     refetchInterval: BACKLOG_POLL_INTERVAL_MS,
   });
 }
@@ -97,33 +121,23 @@ export function useAdminOrdersLive(): boolean {
       );
     };
 
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    try {
-      channel = supabase
-        // Tên kênh riêng cho mỗi lần mở: supabase.channel() trả lại kênh cũ nếu trùng tên, mà kênh
-        // cũ có thể đang được gỡ (StrictMode, rời trang rồi vào lại ngay).
-        .channel(`admin-orders-${crypto.randomUUID()}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, refresh)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'refunds' }, refresh)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'bank_transactions' },
-          refresh,
-        )
-        .subscribe((status) => {
-          setIsLive(status === 'SUBSCRIBED');
-          // Vừa nối lại sau khi rớt: có thể đã lỡ thay đổi nên tải lại một lần.
-          if (status === 'SUBSCRIBED') refresh();
-        });
-    } catch (error) {
-      // Trình duyệt chặn WebSocket...: vẫn còn hỏi lại định kỳ, không được làm sập trang.
-      console.warn('Không nghe được Realtime, dùng hỏi lại định kỳ:', error);
-    }
+    const stopWatching = watchTableChanges(
+      // Tên kênh riêng cho mỗi lần mở: Realtime trả lại kênh cũ nếu trùng tên, mà kênh cũ có thể
+      // đang được gỡ (StrictMode, rời trang rồi vào lại ngay).
+      `admin-orders-${crypto.randomUUID()}`,
+      ADMIN_ORDERS_TABLES,
+      refresh,
+      (live) => {
+        setIsLive(live);
+        // Vừa nối lại sau khi rớt: có thể đã lỡ thay đổi nên tải lại một lần.
+        if (live) refresh();
+      },
+    );
 
     return () => {
       window.clearTimeout(timer);
       setIsLive(false);
-      if (channel) void supabase.removeChannel(channel);
+      stopWatching();
     };
   }, [queryClient]);
 
@@ -199,6 +213,28 @@ export function useRefundTransaction() {
 export function useIgnoreTransaction() {
   return useAdminWrite(({ sepayId, note }: IgnoreTransactionInput, token) =>
     postApi<IgnoreTransactionDto>(`/admin/transactions/${sepayId}/ignore`, token, { note }),
+  );
+}
+
+export interface AcceptSuspectInput extends AcceptSuspectBody {
+  sepayId: number;
+}
+
+/** "Ghi nhận" giao dịch nghi trùng: đúng là khoản khác → ghi như giao dịch thường. Lý do bắt buộc. */
+export function useAcceptSuspect() {
+  return useAdminWrite(({ sepayId, note }: AcceptSuspectInput, token) =>
+    postApi<AcceptSuspectDto>(`/admin/suspects/${sepayId}/accept`, token, { note }),
+  );
+}
+
+export interface DismissSuspectInput extends DismissSuspectBody {
+  sepayId: number;
+}
+
+/** "Bỏ qua" giao dịch nghi trùng: đúng là trùng, lý do bắt buộc. */
+export function useDismissSuspect() {
+  return useAdminWrite(({ sepayId, note }: DismissSuspectInput, token) =>
+    postApi<DismissSuspectDto>(`/admin/suspects/${sepayId}/dismiss`, token, { note }),
   );
 }
 

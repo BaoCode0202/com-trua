@@ -1,4 +1,4 @@
-import type { AssignResult } from '@shared/admin-operations';
+import type { AcceptSuspectResult, AssignResult } from '@shared/admin-operations';
 import { bankShortName } from '@shared/banks';
 import { formatVnd } from '@shared/money';
 import type { RefundAccount } from '@shared/refund-account';
@@ -13,6 +13,7 @@ import {
   type BoardOrder,
   type OrderLookup,
   type PendingRefund,
+  type SuspectTransaction,
 } from '@client/lib/admin/orders-board';
 import { ApiError } from '@client/lib/api';
 import type { ToastKind } from '@client/lib/toast-kinds';
@@ -230,8 +231,93 @@ const TERMINAL_ERROR_CODES: ReadonlySet<string> = new Set([
   ERROR_CODES.NOT_CANCELLABLE,
   ERROR_CODES.ORDER_NOT_FOUND,
   ERROR_CODES.TX_NOT_ASSIGNABLE,
+  ERROR_CODES.SUSPECT_NOT_FOUND,
+  ERROR_CODES.SUSPECT_RESOLVED,
 ]);
 
 export function isTerminalError(error: unknown): boolean {
   return error instanceof ApiError && TERMINAL_ERROR_CODES.has(error.code);
+}
+
+const SEPAY_TIME = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/;
+
+/**
+ * Giờ ngân hàng của giao dịch nghi trùng: chuỗi SePay "2026-11-30 09:47:12" (đã là giờ VN) thành
+ * "09:47 · 30/11". Dạng lạ thì hiện nguyên chuỗi; không có thì "—".
+ */
+export function formatSepayTime(raw: string | null): string {
+  if (!raw) return '—';
+  const match = SEPAY_TIME.exec(raw);
+  if (!match) return raw;
+  const [, , month, day, hour, minute] = match;
+  return `${hour}:${minute} · ${day}/${month}`;
+}
+
+export const SUSPECT_SOURCE_LABELS: Readonly<Record<SuspectTransaction['source'], string>> = {
+  webhook: 'Webhook SePay',
+  reconcile: 'Đối soát SePay',
+};
+
+/** Giao dịch đã ghi đến từ nguồn kia (webhook ↔ đối soát): đó là lý do hai bản cùng tồn tại. */
+export function otherSource(source: SuspectTransaction['source']): SuspectTransaction['source'] {
+  return source === 'webhook' ? 'reconcile' : 'webhook';
+}
+
+/** Hai giờ cùng phút (giờ VN)? Giờ SePay là chuỗi giờ VN, giờ đã ghi là ISO. */
+function sameBankMinute(raw: string | null, iso: string | null): boolean {
+  if (!raw || !iso || Number.isNaN(Date.parse(iso))) return false;
+  return formatSepayTime(raw) === formatVnDateTime(iso);
+}
+
+/** Một dòng giải thích vì sao app giữ lại giao dịch này, nói rõ trùng ở đâu nếu biết. */
+export function suspectReason(suspect: SuspectTransaction): string {
+  const match = suspect.match;
+  let sameWhat = 'mã tham chiếu hoặc giờ ngân hàng';
+  if (match && suspect.referenceCode && suspect.referenceCode === match.referenceCode) {
+    sameWhat = 'mã tham chiếu';
+  } else if (match && sameBankMinute(suspect.transactionDate, match.transactionDate)) {
+    sameWhat = 'giờ ngân hàng';
+  }
+  return `Cùng số tiền và cùng ${sameWhat} với một khoản đã ghi từ ${SUSPECT_SOURCE_LABELS[otherSource(suspect.source)]}. App chưa ghi khoản này để không cộng tiền hai lần.`;
+}
+
+export interface ToastCopy {
+  kind: ToastKind;
+  title: string;
+  description?: string;
+}
+
+/** Toast sau "Ghi nhận (là khoản khác)": database ghi như một giao dịch mới, kết quả tuỳ đơn. */
+export function acceptSuspectToast(result: AcceptSuspectResult, sepayId: number): ToastCopy {
+  const title = `Đã ghi nhận GD ${sepayId}`;
+  switch (result) {
+    case 'matched':
+      return { kind: 'success', title, description: 'Khớp đơn, đơn đã đủ tiền.' };
+    case 'underpaid':
+      return { kind: 'warning', title, description: 'Khớp đơn nhưng đơn vẫn còn thiếu tiền.' };
+    case 'late_payment':
+      return {
+        kind: 'warning',
+        title,
+        description: 'Đơn đã hết hạn nên khoản này chuyển sang Cần hoàn tiền.',
+      };
+    case 'duplicate_payment':
+      return {
+        kind: 'warning',
+        title,
+        description: 'Đơn đã trả rồi nên khoản này chuyển sang Cần hoàn tiền.',
+      };
+    case 'no_order':
+      return {
+        kind: 'info',
+        title,
+        description: 'Không khớp đơn nào, giờ nằm trong danh sách Giao dịch chưa khớp.',
+      };
+    case 'duplicate':
+      return {
+        kind: 'neutral',
+        title: `GD ${sepayId} đã được ghi từ trước`,
+        description: 'Không ghi thêm lần nữa.',
+      };
+  }
 }

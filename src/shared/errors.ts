@@ -36,6 +36,8 @@ export const ERROR_CODES = {
   MENU_NOT_CLOSED: 'MENU_NOT_CLOSED',
   MENU_ALREADY_DELIVERED: 'MENU_ALREADY_DELIVERED',
   NOTE_REQUIRED: 'NOTE_REQUIRED',
+  SUSPECT_NOT_FOUND: 'SUSPECT_NOT_FOUND',
+  SUSPECT_RESOLVED: 'SUSPECT_RESOLVED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -64,6 +66,8 @@ const RPC_ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   ERROR_CODES.MENU_NOT_CLOSED,
   ERROR_CODES.MENU_ALREADY_DELIVERED,
   ERROR_CODES.NOTE_REQUIRED,
+  ERROR_CODES.SUSPECT_NOT_FOUND,
+  ERROR_CODES.SUSPECT_RESOLVED,
 ]);
 
 const SOLD_OUT_MESSAGE = /^SOLD_OUT:([1-9]\d{0,15})$/;
@@ -140,6 +144,10 @@ const MESSAGES: Readonly<Partial<Record<string, string>>> = {
   [ERROR_CODES.MENU_NOT_CLOSED]: 'Mâm chưa chốt nên chưa báo cơm tới được.',
   [ERROR_CODES.MENU_ALREADY_DELIVERED]: 'Đã báo cơm tới cho mâm này rồi.',
   [ERROR_CODES.NOTE_REQUIRED]: 'Ghi lý do rồi mới bỏ qua được nhé.',
+  [ERROR_CODES.SUSPECT_NOT_FOUND]:
+    'Không còn thấy giao dịch nghi trùng này, bạn tải lại trang nhé.',
+  [ERROR_CODES.SUSPECT_RESOLVED]:
+    'Giao dịch nghi trùng này đã được xử lý rồi. Bạn tải lại trang nhé.',
 };
 
 /** Câu tiếng Việt cho một mã lỗi; mã lạ thì trả câu chung. */

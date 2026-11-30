@@ -5,28 +5,55 @@ export type Database = {
     Tables: {
       bank_transaction_suspects: {
         Row: {
+          admin_note: string | null;
           created_at: string;
           raw: NonNullable<Json>;
+          resolution: string | null;
+          resolved_at: string | null;
+          resolved_by: string | null;
           sepay_id: number;
           source: string;
-          suspected_of: number;
+          suspected_of: number | null;
         };
         ComputedFields: never;
         Insert: {
+          admin_note?: string | null;
           created_at?: string;
           raw: NonNullable<Json>;
+          resolution?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
           sepay_id: number;
           source: string;
-          suspected_of: number;
+          suspected_of?: number | null;
         };
         Update: {
+          admin_note?: string | null;
           created_at?: string;
           raw?: NonNullable<Json>;
+          resolution?: string | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
           sepay_id?: number;
           source?: string;
-          suspected_of?: number;
+          suspected_of?: number | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'bank_transaction_suspects_resolved_by_fkey';
+            columns: ['resolved_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'bank_transaction_suspects_suspected_of_fkey';
+            columns: ['suspected_of'];
+            isOneToOne: false;
+            referencedRelation: 'bank_transactions';
+            referencedColumns: ['sepay_id'];
+          },
+        ];
       };
       bank_transactions: {
         Row: {
@@ -511,6 +538,10 @@ export type Database = {
       };
     };
     Functions: {
+      accept_suspect_transaction: {
+        Args: { p_admin_id: string; p_note: string; p_sepay_id: number };
+        Returns: string;
+      };
       admin_assign_transaction: {
         Args: { p_order_code: string; p_sepay_id: number };
         Returns: string;
@@ -703,6 +734,26 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      dismiss_suspect_transaction: {
+        Args: { p_admin_id: string; p_note: string; p_sepay_id: number };
+        Returns: {
+          admin_note: string | null;
+          created_at: string;
+          raw: NonNullable<Json>;
+          resolution: string | null;
+          resolved_at: string | null;
+          resolved_by: string | null;
+          sepay_id: number;
+          source: string;
+          suspected_of: number | null;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'bank_transaction_suspects';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       do_cancel: {
         Args: { p_by: string; p_note: string; p_order_id: string };
         Returns: {
@@ -842,6 +893,7 @@ export type Database = {
           result: string;
         }[];
       };
+      record_bank_transaction: { Args: { p: Json }; Returns: string };
       refund_unmatched_transaction: {
         Args: {
           p_account_name: string;

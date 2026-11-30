@@ -1,12 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
+import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { RouterProvider } from 'react-router';
+import { LazyBoundary } from '@client/components/LazyBoundary';
 import { BootGate } from '@client/components/loading/BootGate';
 import { SessionProvider } from '@client/components/SessionProvider';
-import { Toaster } from '@client/components/ui/sonner';
 import { router } from '@client/routes/router';
 
 const queryClient = new QueryClient();
+
+// Toaster (sonner) tải riêng, không nằm trong bundle trang chủ; showToast chờ nó gắn xong mới hiện.
+const Toaster = lazy(async () => {
+  const module = await import('@client/components/ui/sonner');
+  return { default: module.Toaster };
+});
 
 function subscribeToRouter(onChange: () => void): () => void {
   return router.subscribe(onChange);
@@ -32,7 +38,11 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <AppRoutes />
-        <Toaster />
+        <LazyBoundary name="Toaster">
+          <Suspense fallback={null}>
+            <Toaster />
+          </Suspense>
+        </LazyBoundary>
       </SessionProvider>
     </QueryClientProvider>
   );

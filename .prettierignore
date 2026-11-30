@@ -3,8 +3,12 @@ dist
 .wrangler
 worker-configuration.d.ts
 package-lock.json
+test-results
+playwright-report
+blob-report
 
 # Tài liệu, mockup, migration có sẵn: không format lại
 docs
 supabase
 *.md
+dist-e2e

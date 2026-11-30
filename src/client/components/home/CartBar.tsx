@@ -36,7 +36,6 @@ export function CartBar(props: CartBarProps) {
           id={CART_BAR_BUTTON_ID}
           type="button"
           aria-haspopup="dialog"
-          aria-label={`Xem mâm của bạn: ${portions} suất, ${total}`}
           onClick={() => setIsSheetOpen(true)}
           className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl text-left"
         >
@@ -48,6 +47,8 @@ export function CartBar(props: CartBarProps) {
             <span className="font-display text-2xl font-extrabold tabular-nums max-[359px]:text-xl">
               {total}
             </span>
+            {/* Tên nút là chính chữ đang hiện (WCAG 2.5.3), thêm việc nút sẽ làm. */}
+            <span className="sr-only">, xem chi tiết mâm</span>
           </span>
         </button>
         <OrderButton

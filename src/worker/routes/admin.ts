@@ -2,10 +2,14 @@ import { Hono, type Context } from 'hono';
 import type { AdminMenuDto } from '@shared/admin-api';
 import {
   adminCancelBodySchema,
+  acceptSuspectBodySchema,
   assignTransactionBodySchema,
+  dismissSuspectBodySchema,
   ignoreTransactionBodySchema,
   manualRefundBodySchema,
+  type AcceptSuspectDto,
   type AssignTransactionDto,
+  type DismissSuspectDto,
   type IgnoreTransactionDto,
   type RefundDto,
 } from '@shared/admin-operations';
@@ -14,8 +18,10 @@ import { ERROR_CODES } from '@shared/errors';
 import { orderIdSchema, type OrderDto } from '@shared/order-api';
 import { runInBackground } from '../lib/background';
 import {
+  acceptSuspectTransaction,
   adminCancelOrder,
   assignTransaction,
+  dismissSuspectTransaction,
   ignoreUnmatchedTransaction,
   markRefundDone,
   refundUnmatchedTransaction,
@@ -137,6 +143,33 @@ export function createAdminRoutes(getDb: GetAdminDb) {
 
         await ignoreUnmatchedTransaction(getDb(c.env), sepayId, body.data.note);
         return ok<IgnoreTransactionDto>(c, { sepayId, matchStatus: 'ignored' });
+      })
+      // Giao dịch nghi trùng (migration 013, 014): "Ghi nhận" khi đúng là khoản khác.
+      // Cả hai bắt buộc lý do; database lưu admin đã bấm (id từ JWT đã verify, không lấy từ body).
+      .post('/suspects/:sepayId/accept', async (c) => {
+        const sepayId = parseId(c.req.param('sepayId'), SEPAY_ID);
+        const body = acceptSuspectBodySchema.safeParse(await readJson(c));
+        if (sepayId === null || !body.success) return badRequest(c);
+
+        const result = await acceptSuspectTransaction(getDb(c.env), {
+          sepayId,
+          adminId: c.get('userId'),
+          note: body.data.note,
+        });
+        return ok<AcceptSuspectDto>(c, { result });
+      })
+      // "Bỏ qua" khi đúng là trùng.
+      .post('/suspects/:sepayId/dismiss', async (c) => {
+        const sepayId = parseId(c.req.param('sepayId'), SEPAY_ID);
+        const body = dismissSuspectBodySchema.safeParse(await readJson(c));
+        if (sepayId === null || !body.success) return badRequest(c);
+
+        await dismissSuspectTransaction(getDb(c.env), {
+          sepayId,
+          adminId: c.get('userId'),
+          note: body.data.note,
+        });
+        return ok<DismissSuspectDto>(c, { sepayId, resolution: 'dismissed' });
       })
       .post('/refunds/:id/done', async (c) => {
         const refundId = parseId(c.req.param('id'), POSITIVE_ID);

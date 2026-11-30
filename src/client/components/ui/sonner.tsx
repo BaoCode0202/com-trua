@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { Toaster as Sonner } from 'sonner';
 import { useMediaQuery } from '@client/hooks/useMediaQuery';
 import { MAX_VISIBLE_TOASTS } from '@client/lib/toast-kinds';
+import { markToasterReady } from '@client/lib/toaster-ready';
 
 // Cùng ngưỡng với CSS của Sonner: từ 600px trở xuống toast trải hết bề ngang màn hình.
 const DESKTOP_QUERY = '(min-width: 601px)';
@@ -19,6 +20,9 @@ const TOAST_OPTIONS = { className: 'w-(--width)' };
  */
 export function Toaster() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
+
+  // Effect của component cha chạy sau effect của Sonner (con): lúc này sonner đã lắng nghe toast.
+  useEffect(markToasterReady, []);
 
   return (
     <Sonner

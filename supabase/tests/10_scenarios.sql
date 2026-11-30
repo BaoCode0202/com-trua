@@ -698,12 +698,96 @@ select case when exists (
                                     'release_cron_claims(text,bigint[])']) as f(fn)
           where has_function_privilege(r.role_name, f.fn, 'execute'))
               or exists (
-         select 1 from unnest(array['anon', 'authenticated']) as r(role_name),
-                       unnest(array['sepay_foreign_alerts', 'bank_transaction_suspects']) as t(tbl)
-          where has_table_privilege(r.role_name, t.tbl, 'select'))
+         select 1 from unnest(array['anon', 'authenticated']) as r(role_name)
+          where has_table_privilege(r.role_name, 'sepay_foreign_alerts', 'select'))
+              -- 014: admin đọc được bank_transaction_suspects qua RLS; anon thì không.
+              or has_table_privilege('anon', 'bank_transaction_suspects', 'select')
               or not has_function_privilege('service_role', 'reconcile_bank_transaction(jsonb)', 'execute')
               or not has_function_privilege('service_role', 'release_cron_claims(text,bigint[])', 'execute')
   then 'FAIL 17g' else 'OK 17g chỉ Worker gọi được các hàm cron' end;
+
+-- 18. Giao dịch nghi trùng xử lý trong app (migration 014). Đang có: 1702, 1703 (đối soát), 1707 (webhook).
+\set admin '00000000-0000-0000-0000-000000000001'
+-- 18a. "Bỏ qua": lý do bắt buộc, lưu admin đã bấm, chỉ một lần
+do $$ begin perform dismiss_suspect_transaction(1703, '00000000-0000-0000-0000-000000000001', '  '); raise exception 'FAIL 18a';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'NOTE_REQUIRED' then raise exception 'FAIL 18a: %', sqlerrm; end if; raise notice 'OK 18a bỏ qua phải có lý do: %', sqlerrm; end $$;
+select resolution as rs18a, admin_note as an18a, resolved_by as rb18a
+  from dismiss_suspect_transaction(1703, :'admin', ' đúng là trùng ') \gset
+do $$ begin perform dismiss_suspect_transaction(1703, '00000000-0000-0000-0000-000000000001', 'lần hai'); raise exception 'FAIL 18a2';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'SUSPECT_RESOLVED' then raise exception 'FAIL 18a2: %', sqlerrm; end if; raise notice 'OK 18a2 không xử lý hai lần: %', sqlerrm; end $$;
+select case when :'rs18a' = 'dismissed' and :'an18a' = 'đúng là trùng' and :'rb18a' = :'admin'
+             and not exists (select 1 from bank_transactions where sepay_id = 1703)
+  then 'OK 18a3 bỏ qua giao dịch nghi trùng: giữ lý do, người bấm, không ghi' else 'FAIL 18a3' end;
+-- 18b. "Ghi nhận": lý do bắt buộc; ghi như giao dịch thường (nguồn gốc giữ nguyên), chỉ một lần
+do $$ begin perform accept_suspect_transaction(1702, '00000000-0000-0000-0000-000000000001', ''); raise exception 'FAIL 18b0';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'NOTE_REQUIRED' then raise exception 'FAIL 18b0: %', sqlerrm; end if; raise notice 'OK 18b0 ghi nhận phải có lý do: %', sqlerrm; end $$;
+select accept_suspect_transaction(1702, :'admin', 'ngân hàng có 2 khoản') as r18b \gset
+select case when :'r18b' = 'no_order'
+             and (select raw->>'source' = 'reconcile' and match_status = 'no_order' from bank_transactions where sepay_id = 1702)
+             and (select resolution = 'accepted' and resolved_at is not null and resolved_by = :'admin'
+                         and admin_note = 'ngân hàng có 2 khoản'
+                    from bank_transaction_suspects where sepay_id = 1702)
+  then 'OK 18b ghi nhận giao dịch nghi trùng như giao dịch thường, lưu lý do và người bấm' else 'FAIL 18b' end;
+do $$ begin perform accept_suspect_transaction(1702, '00000000-0000-0000-0000-000000000001', 'lần hai'); raise exception 'FAIL 18b2';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'SUSPECT_RESOLVED' then raise exception 'FAIL 18b2: %', sqlerrm; end if; raise notice 'OK 18b2 không ghi nhận hai lần: %', sqlerrm; end $$;
+do $$ begin perform accept_suspect_transaction(-424242, '00000000-0000-0000-0000-000000000001', 'x'); raise exception 'FAIL 18b3';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'SUSPECT_NOT_FOUND' then raise exception 'FAIL 18b3: %', sqlerrm; end if; raise notice 'OK 18b3 giao dịch nghi trùng không tồn tại: %', sqlerrm; end $$;
+-- 18c. Id đã có trong bank_transactions (hai nguồn trùng số id): không ghi đè
+insert into bank_transaction_suspects (sepay_id, source, suspected_of, raw)
+values (1701, 'reconcile', 1708, jsonb_build_object('id', 1701, 'transferAmount', 30017, 'transactionDate', :'tx_now'));
+do $$ begin perform accept_suspect_transaction(1701, '00000000-0000-0000-0000-000000000001', 'x'); raise exception 'FAIL 18c';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; if sqlerrm <> 'SUSPECT_RESOLVED' then raise exception 'FAIL 18c: %', sqlerrm; end if; raise notice 'OK 18c không ghi đè giao dịch trùng id: %', sqlerrm; end $$;
+-- 18d. Đối soát và webhook gửi lại id đã xử lý thì bỏ qua; xoá giao dịch gốc thì dòng nghi trùng vẫn còn
+select count(*) as known18d from known_sepay_ids(array[1702, 1703, 1707]::bigint[]) \gset
+select apply_bank_transaction(jsonb_build_object('id', 1703, 'transferAmount', 30017,
+  'content', 'gửi lại', 'transactionDate', :'tx_now', 'source', 'reconcile')) as replay18d \gset
+select apply_bank_transaction(jsonb_build_object('id', 1702, 'transferAmount', 30017,
+  'content', 'gửi lại', 'referenceCode', 'FT1701', 'transactionDate', '2026-01-01 08:00:00')) as replay18d2 \gset
+delete from bank_transactions where sepay_id = 1706;
+select case when :known18d = 3 and :'replay18d' = 'duplicate' and :'replay18d2' = 'duplicate'
+             and (select suspected_of is null and resolution is null from bank_transaction_suspects where sepay_id = 1707)
+  then 'OK 18d gửi lại id đã xử lý thì bỏ qua; mất giao dịch gốc vẫn giữ dòng nghi trùng' else 'FAIL 18d' end;
+-- 18g. Ghi nhận vào một đơn đang chờ: đơn thành đã trả. Ghi nhận khoản thứ hai: thành chuyển trùng, có dòng hoàn
+insert into auth.users (id, email, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000018', 'tuan18@ticketbox.vn', '{"name":"Tuấn"}');
+insert into daily_menus (menu_date, status, published_at) values ('2099-08-01', 'published', now()) returning id as m18 \gset
+insert into daily_menu_items (menu_id, dish_id, price)
+  select :m18, id, 33000 from dishes order by id limit 1 returning id as i18 \gset
+select code as c18, total as t18, id as o18 from create_order('00000000-0000-0000-0000-000000000018', :m18,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i18, 'qty', 1)), null, 'k18') \gset
+insert into bank_transaction_suspects (sepay_id, source, suspected_of, raw) values
+  (1901, 'reconcile', null, jsonb_build_object('id', 1901, 'transferAmount', :t18,
+     'content', 'com ' || :'c18', 'transactionDate', :'tx_now', 'source', 'reconcile')),
+  (1902, 'webhook', null, jsonb_build_object('id', 1902, 'transferAmount', :t18,
+     'content', :'c18' || ' lan 2', 'transactionDate', :'tx_now'));
+select accept_suspect_transaction(1901, :'admin', 'ngân hàng có khoản này') as r18g \gset
+select accept_suspect_transaction(1902, :'admin', 'kiểm tra lại') as r18h \gset
+select case when :'r18g' = 'matched' and :'r18h' = 'duplicate_payment'
+             and (select status = 'paid' and paid_amount = :t18 from orders where id = :'o18')
+             and exists (select 1 from refunds where order_id = :'o18' and reason = 'duplicate_payment'
+                           and bank_transaction_id = 1902 and amount = :t18 and status = 'pending')
+  then 'OK 18g ghi nhận vào đơn chờ thì đơn đã trả; ghi nhận khoản thứ hai thì có dòng hoàn chuyển trùng' else 'FAIL 18g' end;
+-- 18e. Chỉ admin đọc được danh sách nghi trùng; chỉ Worker xử lý được
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select count(*) as user18e from bank_transaction_suspects \gset
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select count(*) as admin18e from bank_transaction_suspects \gset
+do $$ begin update bank_transaction_suspects set resolution = 'dismissed'; raise exception 'FAIL 18e';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'OK 18e admin không sửa thẳng bảng nghi trùng: %', sqlerrm; end $$;
+reset role;
+select case when :user18e = 0 and :admin18e >= 3
+             and not exists (
+               select 1 from unnest(array['anon', 'authenticated', 'service_role']) as r(role_name)
+                where has_function_privilege(r.role_name, 'record_bank_transaction(jsonb)', 'execute'))
+             and not exists (
+               select 1 from unnest(array['anon', 'authenticated']) as r(role_name),
+                             unnest(array['accept_suspect_transaction(bigint,uuid,text)',
+                                          'dismiss_suspect_transaction(bigint,uuid,text)']) as f(fn)
+                where has_function_privilege(r.role_name, f.fn, 'execute'))
+             and has_function_privilege('service_role', 'accept_suspect_transaction(bigint,uuid,text)', 'execute')
+             and has_function_privilege('service_role', 'dismiss_suspect_transaction(bigint,uuid,text)', 'execute')
+  then 'OK 18f chỉ admin đọc, chỉ Worker xử lý giao dịch nghi trùng' else 'FAIL 18f' end;
 
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';

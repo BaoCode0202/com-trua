@@ -232,7 +232,47 @@ export function assignResultMessage(result: AssignResult, orderCode: string): st
   return `Đã gán vào đơn ${orderCode}: ${ASSIGN_RESULT_MESSAGES[result]}`;
 }
 
-/** Số việc còn tồn cạnh mục "Đơn hàng" (PLAN mục 15.7): cần hoàn + giao dịch chưa khớp. */
-export function backlogCount(pendingRefunds: number, unmatchedTransactions: number): number {
-  return pendingRefunds + unmatchedTransactions;
+/**
+ * Số việc còn tồn cạnh mục "Đơn hàng" (PLAN mục 15.7): cần hoàn + giao dịch chưa khớp + giao
+ * dịch nghi trùng chưa xử lý.
+ */
+export function backlogCount(counts: {
+  refunds: number;
+  transactions: number;
+  suspects: number;
+}): number {
+  return counts.refunds + counts.transactions + counts.suspects;
+}
+
+/** Giao dịch đã ghi mà giao dịch nghi trùng có vẻ giống (để admin so sánh). */
+export interface SuspectMatch {
+  sepayId: number;
+  amount: number;
+  content: string | null;
+  /** ISO; null nếu ngân hàng không gửi. */
+  transactionDate: string | null;
+  referenceCode: string | null;
+  /** Mã đơn đã khớp; null khi giao dịch đó không khớp đơn nào. */
+  orderCode: string | null;
+}
+
+/**
+ * Giao dịch "nghi trùng" (migration 013, 014): khác nguồn (webhook ↔ đối soát) nhưng cùng số tiền và
+ * cùng mã tham chiếu hoặc giờ ngân hàng với một giao dịch đã ghi, nên chưa được ghi. Admin chọn
+ * "Ghi nhận" (là khoản khác) hoặc "Bỏ qua" (đúng là trùng).
+ */
+export interface SuspectTransaction {
+  sepayId: number;
+  /** Ai đưa giao dịch này tới: webhook SePay hay cron đối soát. */
+  source: 'webhook' | 'reconcile';
+  amount: number;
+  content: string | null;
+  code: string | null;
+  /** "YYYY-MM-DD HH:mm:ss" giờ VN, như SePay gửi; null nếu không có. */
+  transactionDate: string | null;
+  referenceCode: string | null;
+  /** ISO: lúc bị giữ lại. */
+  createdAt: string;
+  /** null khi giao dịch đã ghi kia đã bị xoá. */
+  match: SuspectMatch | null;
 }

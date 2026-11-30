@@ -44,7 +44,12 @@ export function OrdersTabs({ tab, counts, onTabChange, renderPanel }: OrdersTabs
           </TabsPrimitive.Tab>
         ))}
       </TabsPrimitive.List>
-      <TabsPrimitive.Panel key={tab} value={tab} className="outline-none">
+      {/* Khung tab nhận focus bằng Tab (mẫu ARIA): viền focus vẽ vào trong để thẻ bo góc không cắt. */}
+      <TabsPrimitive.Panel
+        key={tab}
+        value={tab}
+        className="rounded-b-3xl focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring"
+      >
         <div ref={panelRef} tabIndex={-1} className="outline-none">
           {renderPanel(tab, panelRef)}
         </div>

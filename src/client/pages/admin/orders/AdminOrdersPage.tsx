@@ -5,6 +5,7 @@ import {
   useAdminOrdersLive,
   useOrdersBoard,
   usePendingRefunds,
+  useSuspectTransactions,
   useUnmatchedTransactions,
 } from '@client/hooks/admin/useAdminOrders';
 import { useNow } from '@client/hooks/useNow';
@@ -54,10 +55,16 @@ export function AdminOrdersPage() {
   const boardQuery = useOrdersBoard(date);
   const refundsQuery = usePendingRefunds();
   const transactionsQuery = useUnmatchedTransactions();
+  const suspectsQuery = useSuspectTransactions();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const transactionCount = transactionsQuery.data?.length;
   const counts = {
     refunds: refundsQuery.data?.length,
-    transactions: transactionsQuery.data?.length,
+    // Tab "Giao dịch chưa khớp" gồm cả giao dịch nghi trùng đang chờ admin xem.
+    transactions:
+      transactionCount === undefined
+        ? undefined
+        : transactionCount + (suspectsQuery.data?.length ?? 0),
   };
 
   function renderPanel(active: OrdersTab, fallbackRef: RefObject<HTMLDivElement | null>) {
@@ -84,7 +91,11 @@ export function AdminOrdersPage() {
         return (
           <QueryPanel query={transactionsQuery}>
             {(transactions) => (
-              <TransactionsTab transactions={transactions} fallbackRef={fallbackRef} />
+              <TransactionsTab
+                transactions={transactions}
+                suspectsQuery={suspectsQuery}
+                fallbackRef={fallbackRef}
+              />
             )}
           </QueryPanel>
         );

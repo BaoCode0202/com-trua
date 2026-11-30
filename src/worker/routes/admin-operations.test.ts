@@ -366,6 +366,80 @@ describe('POST /api/admin/transactions/:sepayId/ignore', () => {
   });
 });
 
+describe('POST /api/admin/suspects/:sepayId/accept', () => {
+  const REASON = { note: ' app ngân hàng có 2 khoản ' };
+
+  test('records the suspected transaction with the reason and the admin from the token', async () => {
+    const { app, rpc } = buildApp({ rpc: () => ok('no_order') });
+
+    const res = await post(app, '/api/admin/suspects/-1764466560123/accept', {
+      // Gửi kèm id admin khác trong body: Worker phải bỏ qua, chỉ dùng id từ JWT.
+      body: { ...REASON, adminId: LAN.id },
+    }).request;
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ data: { result: 'no_order' } });
+    expect(rpc).toHaveBeenCalledWith('accept_suspect_transaction', {
+      p_sepay_id: -1764466560123,
+      p_admin_id: BARO.id,
+      p_note: 'app ngân hàng có 2 khoản',
+    });
+  });
+
+  test.each([
+    ['SUSPECT_NOT_FOUND', 404],
+    ['SUSPECT_RESOLVED', 409],
+  ])('answers %s with %i', async (code, status) => {
+    const { app } = buildApp({ rpc: () => fail(code) });
+
+    const res = await post(app, '/api/admin/suspects/92704/accept', { body: REASON }).request;
+
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error: { code } });
+  });
+
+  test.each([
+    ['a bad id', '/api/admin/suspects/0/accept', REASON],
+    ['no reason', '/api/admin/suspects/92704/accept', {}],
+    ['a blank reason', '/api/admin/suspects/92704/accept', { note: '  ' }],
+  ])('rejects %s before touching the database', async (_label, path, body) => {
+    const { app, rpc } = buildApp({ rpc: () => ok('no_order') });
+
+    const res = await post(app, path, { body }).request;
+
+    expect(res.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/admin/suspects/:sepayId/dismiss', () => {
+  test('marks it a real duplicate with the trimmed reason', async () => {
+    const { app, rpc } = buildApp({ rpc: () => ok({ sepay_id: 92704 }) });
+
+    const res = await post(app, '/api/admin/suspects/92704/dismiss', {
+      body: { note: '  trùng với GD 92700 ' },
+    }).request;
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ data: { sepayId: 92704, resolution: 'dismissed' } });
+    expect(rpc).toHaveBeenCalledWith('dismiss_suspect_transaction', {
+      p_sepay_id: 92704,
+      p_admin_id: BARO.id,
+      p_note: 'trùng với GD 92700',
+    });
+  });
+
+  test('needs a reason', async () => {
+    const { app, rpc } = buildApp({ rpc: () => ok(null) });
+
+    const res = await post(app, '/api/admin/suspects/92704/dismiss', { body: { note: ' ' } })
+      .request;
+
+    expect(res.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe('POST /api/admin/refunds/:id/done', () => {
   test('marks the refund done', async () => {
     const { app, rpc } = buildApp({ rpc: () => ok(REFUND_ROW) });
@@ -410,6 +484,8 @@ describe('admin operations need an admin', () => {
     '/api/admin/transactions/92704/assign',
     '/api/admin/transactions/92704/refund',
     '/api/admin/transactions/92704/ignore',
+    '/api/admin/suspects/92704/accept',
+    '/api/admin/suspects/92704/dismiss',
     '/api/admin/refunds/7/done',
   ])('refuses a normal user on %s', async (path) => {
     const { app, rpc } = buildApp({ rpc: () => ok(MENU_ROW) });

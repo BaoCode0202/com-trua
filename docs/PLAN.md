@@ -216,7 +216,7 @@ com-trua/
 |---|---|---|---|
 | `VITE_SUPABASE_URL` | build var | Workers Builds › Build variables; local `.env.local` | FE |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | build var | như trên | FE |
-| `VITE_DDT_MD5` | build var | như trên | md5 của key bypass devtools guard |
+| `VITE_DDT_MD5` | build var | như trên | md5 của key bypass devtools guard. Để trống thì chống DevTools **tắt** (không tự khoá chính mình) |
 | `SUPABASE_URL` | var | `wrangler.jsonc` › `vars` | Worker |
 | `APP_URL` | var | `wrangler.jsonc` › `vars` | Link trong tin Discord |
 | ~~`SHOP_ACCOUNT_NO`~~ | — | **Bỏ ở Phase 6** | Webhook so `accountNumber` với `settings.bank_account_no` (trang Cài đặt), để số tài khoản chỉ nằm một nơi (Baro chốt 28/11/2026) |
@@ -457,7 +457,10 @@ Bước 1 đã chạy từ Phase 5 (Baro duyệt làm sớm, `src/worker/service
   - SePay trả 429 thì bỏ lượt; thiếu token hoặc chưa điền tài khoản nhận tiền thì bỏ qua và ghi cảnh báo.
   - Mỗi giao dịch xử lý riêng: một giao dịch lỗi không chặn các giao dịch sau.
   - Tài khoản khác chỉ được kiểm tra kỹ khi nội dung có dạng mã đơn (giới hạn CPU của Worker).
-  - Chưa có trang admin xem `bank_transaction_suspects`: tạm xem qua tin Discord và Supabase. Phase 10 xem lại nếu thật sự có giao dịch nghi trùng.
+  - Phase 10 (migration 014, Baro duyệt 29/11/2026): giao dịch nghi trùng hiện ở đầu tab "Giao dịch chưa khớp" (`/admin/orders`), xếp cạnh giao dịch đã ghi mà nó giống.
+    - "Ghi nhận (là khoản khác)" ghi như giao dịch thường (`accept_suspect_transaction`).
+    - "Bỏ qua (đúng là trùng)" cần lý do (`dismiss_suspect_transaction`).
+    - Dòng đã xử lý vẫn giữ lại để đối chiếu. Số trên huy hiệu "Đơn hàng" có tính cả giao dịch nghi trùng.
 
 Cron chạm DB mỗi 5 phút nên project Supabase không bị pause vì thiếu activity. Giới hạn free: 10 ms CPU, 50 subrequest mỗi lần chạy — giữ số lần gọi API trong một lần cron thấp.
 
@@ -753,6 +756,12 @@ export function enableDevtoolsGuard() {
 }
 ```
 
+Cách làm thật ở Phase 10 (`src/client/lib/devtools-guard.ts`), khác bản phác trên:
+
+- Chỉ bật khi đủ cả ba: bản build production, đã đặt `VITE_DDT_MD5`, và máy có chuột (desktop). Trên điện thoại các cách phát hiện dễ báo nhầm, mà báo nhầm là đẩy người đặt cơm thật sang trang khác.
+- Bỏ các cách phát hiện theo kích thước cửa sổ và theo thời gian (Size, Performance, Debugger) vì dễ báo nhầm.
+- `disable-devtool` (0.3.9) tải riêng lúc trình duyệt rảnh, không nằm trong bundle trang chủ.
+
 ---
 
 ## 17. Lộ trình theo Phase
@@ -872,9 +881,19 @@ Lần thử này cũng cho biết id của SePay API có trùng id của webhook
 
 ### Phase 10 — Hoàn thiện & go-live
 
-- [ ] Devtools guard, error boundary, trang 404, kiểm tra trợ năng (bàn phím, `aria-label`, tương phản).
-- [ ] GitHub Actions backup (mục 19), Playwright e2e (mục 18).
-- [ ] Giảm bundle trang chủ: sau Phase 5 là ~241 kB gzip (trước Phase 5 ~224 kB), vượt ngân sách 150 kB của trang đầu. Xem phần nào nặng (supabase-js, react-dom, base-ui...), tách tải riêng những gì trang chủ chưa cần ngay.
+- [x] Devtools guard, error boundary, trang 404, kiểm tra trợ năng (bàn phím, `aria-label`, tương phản).
+  - Chống DevTools đã viết sẵn, chỉ bật khi đặt `VITE_DDT_MD5` (mục 16).
+  - Có trang 404 cho người dùng và cho admin, và `AppErrorBoundary` bọc cả app.
+  - Quét axe (WCAG 2.1 AA) và kiểm tra bàn phím chạy trong bộ e2e. Đã sửa tên nút giỏ hàng trên mobile và vòng focus của khung tab ở `/admin/orders`.
+- [x] GitHub Actions backup (mục 19), Playwright e2e (mục 18).
+  - Workflow backup đã viết sẵn; thêm 2 secret là chạy (khuyên dùng một role database chỉ đọc).
+  - E2E: `npm run e2e`, 34 kịch bản × desktop và mobile, chạy khoảng 30 giây.
+- [x] Giảm bundle trang chủ: sau Phase 5 là ~241 kB gzip (trước Phase 5 ~224 kB), vượt ngân sách 150 kB của trang đầu. Xem phần nào nặng (supabase-js, react-dom, base-ui...), tách tải riêng những gì trang chủ chưa cần ngay.
+  - Phase 10 đưa về **205 kB** gzip (từ 243,7 kB). Cách làm:
+    - client Supabase dựng từ `auth-js` và `postgrest-js`, bỏ Storage và Functions;
+    - Realtime, toast (sonner), hộp đăng nhập và chống DevTools tải riêng.
+  - Còn lại chủ yếu là react-dom (~62 kB), auth-js (~30 kB), react-router (~29 kB), base-ui (~17 kB). Muốn xuống 150 kB phải đổi thư viện nền, nên chưa làm; Baro quyết có nới ngân sách không.
+- [x] Giao dịch nghi trùng xử lý trong app (migration 014, Baro duyệt 29/11/2026): "Ghi nhận" và "Bỏ qua" đều bắt buộc lý do, và lưu admin đã bấm (review Phase 10).
 - [ ] Chạy thử 2–3 người với tiền thật số nhỏ, thử 2–3 app ngân hàng khác nhau (nội dung CK không bị cắt).
 - [ ] Mở cho cả nhóm.
 
@@ -885,6 +904,10 @@ Lần thử này cũng cho biết id của SePay API có trùng id của webhook
 - **DB:** `supabase/tests/10_scenarios.sql` (chặn domain, giờ chốt VN, hết suất, idempotency, 1 đơn chờ, thiếu → đủ, webhook trùng, trả 2 lần, tiền về muộn, giao dịch không khớp, hủy cần TK nhận hoàn, trả suất, RLS, chốt mâm). Trên Supabase local không cần file stub `00_postgres_stub.sql`.
 - **Unit (Vitest):** `verifyHmac`, tiện ích giờ VN (đếm ngược, cửa sổ 09:45), ánh xạ lỗi, `vietQrUrl`, logic giỏ (giới hạn 10 suất).
 - **E2E (Playwright):** đăng nhập (dùng session test), đặt đơn → webhook tự ký → trang thành công; chuyển thiếu; hết hạn; hủy + hoàn; admin publish → người dùng thấy menu.
+  - Cách làm ở Phase 10 (Baro chọn phương án A): chạy trên bản build production với CSP thật. Supabase (REST, auth, Realtime) và Worker là giả lập trong `e2e/fixtures/`. Không cần Docker, kết quả ổn định.
+  - Logic thật của database và Worker do test SQL và Vitest lo.
+  - Mỗi kịch bản quét axe và hỏng ngay khi có lỗi JS hoặc vi phạm CSP. Kịch bản đặt đơn kiểm tra mọi request REST gửi kèm đúng token của người dùng.
+  - Chạy: `npm run e2e`. Trên CI cần `npx playwright install --with-deps chromium` trước.
 - **Thủ công trước go-live:** chuyển khoản thật số nhỏ; kiểm tra tin Discord; xem trên iPhone + Android + desktop.
 
 ---
@@ -916,6 +939,13 @@ jobs:
 ```
 
 Dữ liệu có email và số tài khoản của đồng nghiệp nên **bắt buộc mã hoá** trước khi lưu.
+
+Bản thật ở Phase 10 (`.github/workflows/db-backup.yml`) khác bản phác trên:
+
+- Dùng Supabase CLI đúng phiên bản trong `package-lock.json` (3.4.0). CLI 3.x đổi cú pháp: `--remote=<url>` thay cho `--db-url`.
+- Các action ghim đúng phiên bản: checkout v7.0.1, setup-node v7.1.0, upload-artifact v7.0.2.
+- Mật khẩu mã hoá đưa vào `gpg` qua stdin, không nằm trên dòng lệnh.
+- Chưa đặt 2 secret `SUPABASE_DB_URL` và `BACKUP_PASSPHRASE` thì workflow báo "bỏ qua" chứ không lỗi đỏ mỗi đêm.
 
 **Một môi trường duy nhất** (để tiết kiệm công sức): 1 Supabase project `com-trua`, 1 Worker `com-trua`, 1 tài khoản SePay.
 

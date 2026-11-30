@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { RouteProgressBar } from '@client/components/loading/RouteProgressBar';
-import { LoginDialog } from '@client/components/login/LoginDialog';
+import { LazyLoginDialog } from '@client/components/login/LazyLoginDialog';
 import { readAuthError } from '@client/lib/auth-error';
 import { buildLoginSearch, HOME_PATH } from '@client/lib/login-intent';
 
@@ -23,7 +23,7 @@ export function RootLayout() {
     <>
       <RouteProgressBar />
       <Outlet />
-      <LoginDialog />
+      <LazyLoginDialog />
     </>
   );
 }

@@ -51,6 +51,17 @@ async function loadMyOrders() {
   return { Component: MyOrdersPage };
 }
 
+// Trang 404 cũng tải riêng: hiếm khi cần nên không nằm trong mã của trang chủ.
+async function loadNotFound() {
+  const { NotFoundPage } = await import('@client/pages/not-found/NotFoundPage');
+  return { Component: NotFoundPage };
+}
+
+async function loadAdminNotFound() {
+  const { AdminNotFoundPage } = await import('@client/pages/not-found/AdminNotFoundPage');
+  return { Component: AdminNotFoundPage };
+}
+
 async function loadKitchenSink() {
   const { KitchenSinkPage } = await import('@client/pages/dev/KitchenSink');
   return { Component: KitchenSinkPage };
@@ -89,8 +100,8 @@ export const router = createBrowserRouter([
                   { path: 'menu', lazy: loadAdminMenu },
                   { path: 'orders', lazy: loadAdminOrders },
                   { path: 'settings', lazy: loadAdminSettings },
-                  // Đường dẫn admin lạ thì về trang menu.
-                  { path: '*', element: TO_ADMIN_MENU },
+                  // Đường dẫn admin lạ: trang 404 ngay trong khung admin.
+                  { path: '*', lazy: loadAdminNotFound },
                 ],
               },
             ],
@@ -98,7 +109,7 @@ export const router = createBrowserRouter([
         ],
       },
       ...DEV_ROUTES,
-      { path: '*', element: <Navigate to={HOME_PATH} replace /> },
+      { path: '*', lazy: loadNotFound },
     ],
   },
 ]);

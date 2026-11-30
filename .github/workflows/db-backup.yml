@@ -1,0 +1,82 @@
+# Sao lưu database hằng đêm (PLAN mục 19).
+# Dữ liệu có email và số tài khoản của đồng nghiệp nên luôn mã hoá (gpg, AES256) trước khi lưu.
+# Bản sao lưu giữ 30 ngày ở mục Artifacts của lần chạy (repo private).
+# Cần 2 secret của repo: SUPABASE_DB_URL (chuỗi kết nối Postgres; nên dùng một role chỉ đọc) và
+# BACKUP_PASSPHRASE (mật khẩu giải mã, cất riêng). Chưa đặt thì workflow cảnh báo và bỏ qua.
+# Giải mã: gpg --decrypt backup.tgz.gpg > backup.tgz && tar xzf backup.tgz
+# Action ghim theo mã commit (tag có thể bị dời); bình luận ghi phiên bản tương ứng.
+name: db-backup
+
+on:
+  schedule:
+    - cron: '0 17 * * *' # 00:00 giờ Việt Nam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  dump:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Kiểm tra secret
+        id: secrets
+        env:
+          HAS_DB_URL: ${{ secrets.SUPABASE_DB_URL != '' }}
+          HAS_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE != '' }}
+        run: |
+          if [ "$HAS_DB_URL" != 'true' ] || [ "$HAS_PASSPHRASE" != 'true' ]; then
+            echo "::warning::Chưa đặt SUPABASE_DB_URL hoặc BACKUP_PASSPHRASE nên CHƯA sao lưu database."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Lấy mã nguồn
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cài Node
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Supabase CLI đúng phiên bản trong package-lock.json.
+      - name: Cài Supabase CLI
+        if: steps.secrets.outputs.ready == 'true'
+        run: npm ci --ignore-scripts
+
+      # Secret chỉ có ở bước này, các bước khác (checkout, cài đặt) không thấy.
+      - name: Dump và mã hoá
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          npx supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
+          npx supabase db dump --remote="$SUPABASE_DB_URL" --data-only -f data.sql
+          tar czf backup.tgz schema.sql data.sql
+          # Mật khẩu qua stdin, không nằm trên dòng lệnh.
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 -o backup.tgz.gpg backup.tgz <<< "$BACKUP_PASSPHRASE"
+          rm -f schema.sql data.sql backup.tgz
+
+      - name: Lưu bản sao lưu
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: db-${{ github.run_id }}
+          path: backup.tgz.gpg
+          retention-days: 30
+          if-no-files-found: error

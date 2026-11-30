@@ -7,6 +7,7 @@ import {
   type OrderLookup,
   type OrdersBoard,
   type PendingRefund,
+  type SuspectTransaction,
   type UnmatchedTransaction,
 } from './orders-board';
 
@@ -154,16 +155,84 @@ export async function fetchOrderByCode(code: string): Promise<OrderLookup | null
   };
 }
 
-/** Số việc còn tồn cho huy hiệu cạnh mục "Đơn hàng": dòng hoàn chưa chuyển và giao dịch chưa khớp. */
-export async function fetchBacklogCounts(): Promise<{ refunds: number; transactions: number }> {
-  const [refunds, transactions] = await Promise.all([
+/** Số tiền trong bản gốc SePay (chuỗi do `->>` trả về); dạng lạ thì 0 thay vì NaN. */
+function amountFromRaw(value: string | null): number {
+  const amount = Number(value);
+  return Number.isSafeInteger(amount) ? amount : 0;
+}
+
+/**
+ * Giao dịch nghi trùng chưa xử lý (mọi ngày), cũ nhất trước, kèm giao dịch đã ghi mà nó giống. Đọc
+ * các trường từ bản gốc SePay (cột raw) vì giao dịch này chưa được ghi vào bank_transactions.
+ */
+export async function fetchSuspectTransactions(): Promise<SuspectTransaction[]> {
+  const { data, error } = await supabase
+    .from('bank_transaction_suspects')
+    .select(
+      'sepay_id, source, created_at, amount:raw->>transferAmount, content:raw->>content, code:raw->>code, transaction_date:raw->>transactionDate, reference_code:raw->>referenceCode, bank_transactions(sepay_id, amount, content, transaction_date, reference_code, orders(code))',
+    )
+    .is('resolution', null)
+    .order('created_at')
+    .limit(BACKLOG_LIST_LIMIT);
+  if (error) throw error;
+
+  return data.map((row) => {
+    const match = row.bank_transactions;
+    return {
+      sepayId: row.sepay_id,
+      source: row.source === 'reconcile' ? 'reconcile' : 'webhook',
+      amount: amountFromRaw(row.amount),
+      content: row.content,
+      code: row.code,
+      transactionDate: row.transaction_date,
+      referenceCode: row.reference_code,
+      createdAt: row.created_at,
+      match: match
+        ? {
+            sepayId: match.sepay_id,
+            amount: match.amount,
+            content: match.content,
+            transactionDate: match.transaction_date,
+            referenceCode: match.reference_code,
+            orderCode: match.orders?.code ?? null,
+          }
+        : null,
+    };
+  });
+}
+
+export interface BacklogCounts {
+  refunds: number;
+  transactions: number;
+  suspects: number;
+}
+
+/**
+ * Số việc còn tồn cho huy hiệu cạnh mục "Đơn hàng": dòng hoàn chưa chuyển, giao dịch chưa khớp và
+ * giao dịch nghi trùng chưa xử lý.
+ */
+export async function fetchBacklogCounts(): Promise<BacklogCounts> {
+  const [refunds, transactions, suspects] = await Promise.all([
     supabase.from('refunds').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
     supabase
       .from('bank_transactions')
       .select('sepay_id', { count: 'exact', head: true })
       .eq('match_status', 'no_order'),
+    supabase
+      .from('bank_transaction_suspects')
+      .select('sepay_id', { count: 'exact', head: true })
+      .is('resolution', null),
   ]);
   if (refunds.error) throw refunds.error;
   if (transactions.error) throw transactions.error;
-  return { refunds: refunds.count ?? 0, transactions: transactions.count ?? 0 };
+  // Đếm giao dịch nghi trùng lỗi (VD migration 014 chưa chạy) thì không được làm mất cả số việc
+  // tồn kia: tạm tính 0 và ghi cảnh báo; tab Giao dịch chưa khớp vẫn báo lỗi riêng của nó.
+  if (suspects.error) {
+    console.warn('Không đếm được giao dịch nghi trùng:', suspects.error.message);
+  }
+  return {
+    refunds: refunds.count ?? 0,
+    transactions: transactions.count ?? 0,
+    suspects: suspects.error ? 0 : (suspects.count ?? 0),
+  };
 }
