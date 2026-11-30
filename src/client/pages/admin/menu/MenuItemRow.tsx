@@ -83,6 +83,11 @@ function NameCell({ item, isAvailable, isBusy }: NameCellProps) {
             {item.tag}
           </Chip>
         )}
+        {item.isSwapOnly && (
+          <span className="text-xs font-semibold whitespace-nowrap text-ink-muted">
+            Chỉ để đổi món, không bán
+          </span>
+        )}
         {isBusy && (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted">
             <Spinner tone="on-paper" size="sm" />
@@ -139,7 +144,8 @@ export function MenuItemRow({ isDraft, canEdit, ...options }: MenuItemRowProps) 
           aria-label={`Bán ${item.name}`}
           checked={row.isAvailable}
           onCheckedChange={(next) => void row.toggleAvailable(next)}
-          disabled={!canEdit}
+          // Món chỉ để đổi món: trang chủ không bao giờ hiện, bật lên cũng không bán được.
+          disabled={!canEdit || item.isSwapOnly}
         />
       </TableCell>
       <NameCell item={item} isAvailable={row.isAvailable} isBusy={row.isBusy} />

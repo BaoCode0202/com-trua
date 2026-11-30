@@ -11,6 +11,27 @@ const note = z.string().trim().max(MAX_ADMIN_NOTE_LENGTH, 'Tối đa 200 ký t�
 /** Admin hủy đơn: ghi chú lý do (VD "quán báo hết món"), không bắt buộc. */
 export const adminCancelBodySchema = z.object({ note });
 
+/** Số suất tối đa của một dòng (cùng trần với `max_qty_per_order` trong Cài đặt, migration 008). */
+export const MAX_SWAP_QTY = 50;
+const rowId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * Admin đổi món trên một dòng của đơn (Phase 11, migration 016): đổi `qty` suất của dòng
+ * `orderItemId` sang món trong thực đơn ngày đó (`toMenuItemId`) hoặc món trong danh mục
+ * (`toDishId`), đúng một trong hai. Lời nhắn hiện cho người đặt, không bắt buộc.
+ */
+export const adminSwapBodySchema = z
+  .object({
+    orderItemId: rowId,
+    qty: z.number().int().min(1).max(MAX_SWAP_QTY),
+    toMenuItemId: rowId.optional(),
+    toDishId: rowId.optional(),
+    note,
+  })
+  .refine((body) => (body.toMenuItemId === undefined) !== (body.toDishId === undefined), {
+    message: 'Chọn một món thay',
+  });
+
 /** Gán giao dịch chưa khớp vào đơn theo mã (gõ thường hay hoa đều được). */
 export const assignTransactionBodySchema = z.object({
   orderCode: z
@@ -33,6 +54,7 @@ export const ignoreTransactionBodySchema = z.object({
 });
 
 export type AdminCancelBody = z.infer<typeof adminCancelBodySchema>;
+export type AdminSwapBody = z.infer<typeof adminSwapBodySchema>;
 export type AssignTransactionBody = z.infer<typeof assignTransactionBodySchema>;
 export type ManualRefundBody = z.infer<typeof manualRefundBodySchema>;
 export type IgnoreTransactionBody = z.infer<typeof ignoreTransactionBodySchema>;

@@ -20,7 +20,8 @@ import {
 // Lệnh sửa/xoá luôn kèm `.select('id')`: không dòng nào bị đụng thì ném NOT_FOUND (affected-rows).
 
 const MENU_COLUMNS = 'id, menu_date, status, closes_at, published_at';
-const ITEM_COLUMNS = 'id, dish_id, price, quota, taken, is_available, sort, dishes(name, tag)';
+const ITEM_COLUMNS =
+  'id, dish_id, price, quota, taken, is_available, sort, added_by_swap, dishes(name, tag)';
 const DISH_COLUMNS = 'id, name, default_price, tag';
 const SETTINGS_COLUMNS =
   'is_open, cutoff_time, payment_window, max_qty_per_order, max_orders_per_day, delivery_place, delivery_time, bank_code, bank_account_no, bank_account_name, service_fee';
@@ -29,7 +30,7 @@ async function fetchPreviousMenu(menuDate: string): Promise<PreviousMenuRef | nu
   const { data, error } = await supabase
     .from('daily_menus')
     // Lấy từng món (kèm cờ lưu trữ) thay vì đếm: món đã lưu trữ không copy được nên không tính.
-    .select('id, menu_date, daily_menu_items(dishes(is_archived))')
+    .select('id, menu_date, daily_menu_items(added_by_swap, dishes(is_archived))')
     .lt('menu_date', menuDate)
     .order('menu_date', { ascending: false })
     .limit(1)
@@ -139,7 +140,7 @@ export async function createMenuDay(
 export async function copyMenuItems(fromMenuId: number, toMenuId: number): Promise<number> {
   const source = await supabase
     .from('daily_menu_items')
-    .select('dish_id, price, quota, is_available, sort, dishes(is_archived)')
+    .select('dish_id, price, quota, is_available, sort, added_by_swap, dishes(is_archived)')
     .eq('menu_id', fromMenuId);
   if (source.error) throw source.error;
   const rows = itemsToCopy(source.data, toMenuId);

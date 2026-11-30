@@ -4,6 +4,7 @@ import { cn } from '@client/lib/utils';
 import { formatVnd } from '@shared/money';
 import { formatVnClock } from '@shared/time';
 import type { JourneyState, JourneyStep } from './payment-copy';
+import { SwapDetailNote } from './SwapDetailNote';
 
 // Hành trình mâm cơm và phiếu cơm của trang thành công (ThanhCong, ThanhCongMobile).
 
@@ -93,16 +94,19 @@ export function SuccessReceipt({ order }: { order: OrderView }) {
       </div>
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {order.lines.map((line) => (
-          <li key={line.menuItemId} className="flex items-baseline gap-2.5">
-            <span className="font-semibold">{line.dishName}</span>
-            <span className="font-hand text-[21px] leading-none text-son-dark">x{line.qty}</span>
-            <span
-              aria-hidden="true"
-              className="min-w-4 flex-1 -translate-y-1 border-b-2 border-dotted border-line-dash"
-            />
-            <span className="font-bold whitespace-nowrap tabular-nums">
-              {formatVnd(line.unitPrice * line.qty)}
+          <li key={line.id} className="flex flex-col gap-0.5">
+            <span className="flex items-baseline gap-2.5">
+              <span className="font-semibold">{line.dishName}</span>
+              <span className="font-hand text-[21px] leading-none text-son-dark">x{line.qty}</span>
+              <span
+                aria-hidden="true"
+                className="min-w-4 flex-1 -translate-y-1 border-b-2 border-dotted border-line-dash"
+              />
+              <span className="font-bold whitespace-nowrap tabular-nums">
+                {formatVnd(line.unitPrice * line.qty)}
+              </span>
             </span>
+            <SwapDetailNote line={line} />
           </li>
         ))}
       </ul>

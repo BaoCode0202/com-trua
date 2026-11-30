@@ -30,6 +30,7 @@ export function seedOrder(db: FakeDb, overrides: Partial<OrderRow> = {}): OrderR
     payment_expires_at: minutesAfter(NOW, 15),
     created_at: NOW.toISOString(),
     sepay_ids: [],
+    items_changed_at: null,
     ...overrides,
     lines,
   };

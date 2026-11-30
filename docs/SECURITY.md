@@ -104,6 +104,15 @@ Xoá khỏi Google Workspace **không** đăng xuất họ khỏi app (refresh t
   - dùng pg_dump 17.
 - Mỗi tháng thử khôi phục một bản vào DB local một lần. Đổi mật khẩu `backup_ro` 6 tháng một lần.
 
+## Sao lưu ra Google Sheet (Phase 12)
+
+- Service account chỉ cần được share đúng một Sheet, không cần quyền IAM nào trong project.
+- Khoá JSON chỉ nằm trong `wrangler secret` (`GOOGLE_SHEETS_SA_KEY`). Xoá file đã tải về sau khi đặt secret, không dán vào chat hay commit. Lộ khoá thì vào IAM > Service Accounts > Keys, xoá khoá cũ, tạo khoá mới, đặt lại secret.
+- Sheet chỉ share cho Baro và email service account. Không bật "Anyone with the link".
+- Sheet không có số tài khoản đầy đủ (chỉ 4 số cuối) và không có payload gốc của SePay.
+- Dữ liệu ghi dạng RAW: trong Google Sheets, tên, ghi chú, nội dung chuyển khoản mở đầu bằng "=" vẫn chỉ là chữ, không chạy công thức.
+- **Lưu ý khi tải về:** nếu "Tải xuống > CSV" rồi mở bằng Excel, ô do người dùng gõ mở đầu bằng `=`, `+`, `-`, `@` có thể bị Excel coi là công thức. Muốn mở bằng Excel thì tải dạng `.xlsx` (Excel giữ đó là chữ), hoặc nhập CSV qua Data > From Text và chọn cột là Text.
+
 ## Còn mở
 
 - **F-03 chưa hết hẳn:** muốn chặn hẳn thì cho nhân viên đọc qua Worker (đã có rate limit), hoặc đặt rate limit hay WAF trước Data API.

@@ -1,3 +1,4 @@
+import { toOrderLines } from '@client/lib/orders/order-line';
 import { supabase } from '@client/lib/supabase';
 import {
   accountFromColumns,
@@ -26,7 +27,7 @@ async function fetchBoardOrders(menuId: number): Promise<BoardOrder[]> {
     .from('orders')
     // Một chuỗi liền (không nối bằng +) để supabase-js suy ra được kiểu dữ liệu trả về.
     .select(
-      'id, code, status, total, paid_amount, note, created_at, payment_expires_at, order_items(menu_item_id, dish_name, qty, unit_price), profiles(full_name), bank_transactions(sepay_id)',
+      'id, code, status, total, paid_amount, note, created_at, payment_expires_at, order_items(id, menu_item_id, dish_name, qty, unit_price, swapped_from, swap_note), profiles(full_name), bank_transactions(sepay_id)',
     )
     .eq('menu_id', menuId)
     .in('status', BOARD_ORDER_STATUSES)
@@ -44,12 +45,7 @@ async function fetchBoardOrders(menuId: number): Promise<BoardOrder[]> {
     paymentExpiresAt: row.payment_expires_at,
     // Hồ sơ luôn có (khoá ngoại, full_name NOT NULL); phòng dữ liệu lạ thì hiện mã đơn.
     customerName: row.profiles?.full_name ?? row.code,
-    lines: row.order_items.map((line) => ({
-      menuItemId: line.menu_item_id,
-      dishName: line.dish_name,
-      qty: line.qty,
-      unitPrice: line.unit_price,
-    })),
+    lines: toOrderLines(row.order_items),
     isSimulated: hasSimulatedPayment(row.bank_transactions.map((tx) => tx.sepay_id)),
   }));
 }

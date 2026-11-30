@@ -18,7 +18,6 @@ import {
   formatVnDateTime,
   isTerminalError,
   otherSource,
-  linesText,
   optionalNote,
   refundDoneCopy,
   refundDoneLabel,
@@ -100,8 +99,7 @@ describe('tabLabel', () => {
 });
 
 describe('text helpers', () => {
-  test('lines and date-time', () => {
-    expect(linesText(LINES)).toBe('Thịt rang cháy cạnh ×1, Gà rang gừng ×2');
+  test('date-time', () => {
     expect(formatVnDateTime('2026-11-30T02:47:00Z')).toBe('09:47 · 30/11');
     // 23:30 UTC là sáng hôm sau ở Việt Nam.
     expect(formatVnDateTime('2026-11-29T23:30:00Z')).toBe('06:30 · 30/11');

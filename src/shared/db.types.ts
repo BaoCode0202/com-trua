@@ -108,6 +108,7 @@ export type Database = {
       };
       daily_menu_items: {
         Row: {
+          added_by_swap: boolean;
           dish_id: number;
           id: number;
           is_available: boolean;
@@ -119,6 +120,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          added_by_swap?: boolean;
           dish_id: number;
           id?: never;
           is_available?: boolean;
@@ -129,6 +131,7 @@ export type Database = {
           taken?: number;
         };
         Update: {
+          added_by_swap?: boolean;
           dish_id?: number;
           id?: never;
           is_available?: boolean;
@@ -226,24 +229,39 @@ export type Database = {
       order_items: {
         Row: {
           dish_name: string;
+          id: number;
           menu_item_id: number;
           order_id: string;
           qty: number;
+          swap_note: string | null;
+          swapped_at: string | null;
+          swapped_by: string | null;
+          swapped_from: string | null;
           unit_price: number;
         };
         ComputedFields: never;
         Insert: {
           dish_name: string;
+          id?: never;
           menu_item_id: number;
           order_id: string;
           qty: number;
+          swap_note?: string | null;
+          swapped_at?: string | null;
+          swapped_by?: string | null;
+          swapped_from?: string | null;
           unit_price: number;
         };
         Update: {
           dish_name?: string;
+          id?: never;
           menu_item_id?: number;
           order_id?: string;
           qty?: number;
+          swap_note?: string | null;
+          swapped_at?: string | null;
+          swapped_by?: string | null;
+          swapped_from?: string | null;
           unit_price?: number;
         };
         Relationships: [
@@ -261,6 +279,13 @@ export type Database = {
             referencedRelation: 'orders';
             referencedColumns: ['id'];
           },
+          {
+            foreignKeyName: 'order_items_swapped_by_fkey';
+            columns: ['swapped_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
         ];
       };
       orders: {
@@ -272,6 +297,7 @@ export type Database = {
           created_at: string;
           id: string;
           idempotency_key: string;
+          items_changed_at: string | null;
           menu_id: number;
           note: string | null;
           paid_amount: number;
@@ -291,6 +317,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           idempotency_key: string;
+          items_changed_at?: string | null;
           menu_id: number;
           note?: string | null;
           paid_amount?: number;
@@ -309,6 +336,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           idempotency_key?: string;
+          items_changed_at?: string | null;
           menu_id?: number;
           note?: string | null;
           paid_amount?: number;
@@ -537,6 +565,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      sheet_backups: {
+        Row: {
+          kind: string;
+          last_date: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          kind: string;
+          last_date: string;
+          updated_at?: string;
+        };
+        Update: {
+          kind?: string;
+          last_date?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       menu_item_summary: {
@@ -584,6 +631,43 @@ export type Database = {
           created_at: string;
           id: string;
           idempotency_key: string;
+          items_changed_at: string | null;
+          menu_id: number;
+          note: string | null;
+          paid_amount: number;
+          paid_at: string | null;
+          payment_expires_at: string;
+          service_fee: number;
+          status: Database['public']['Enums']['order_status'];
+          total: number;
+          user_id: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'orders';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      admin_swap_order_item: {
+        Args: {
+          p_admin_id: string;
+          p_note?: string;
+          p_order_id: string;
+          p_order_item_id: number;
+          p_qty: number;
+          p_to_dish_id?: number;
+          p_to_menu_item_id?: number;
+        };
+        Returns: {
+          cancel_note: string | null;
+          cancelled_at: string | null;
+          cancelled_by: string | null;
+          code: string;
+          created_at: string;
+          id: string;
+          idempotency_key: string;
+          items_changed_at: string | null;
           menu_id: number;
           note: string | null;
           paid_amount: number;
@@ -616,6 +700,7 @@ export type Database = {
           created_at: string;
           id: string;
           idempotency_key: string;
+          items_changed_at: string | null;
           menu_id: number;
           note: string | null;
           paid_amount: number;
@@ -745,6 +830,7 @@ export type Database = {
           created_at: string;
           id: string;
           idempotency_key: string;
+          items_changed_at: string | null;
           menu_id: number;
           note: string | null;
           paid_amount: number;
@@ -762,6 +848,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      database_size_bytes: { Args: Record<PropertyKey, never>; Returns: number };
       dismiss_suspect_transaction: {
         Args: { p_admin_id: string; p_note: string; p_sepay_id: number };
         Returns: {
@@ -792,6 +879,7 @@ export type Database = {
           created_at: string;
           id: string;
           idempotency_key: string;
+          items_changed_at: string | null;
           menu_id: number;
           note: string | null;
           paid_amount: number;
@@ -883,6 +971,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      mark_sheet_backup: { Args: { p_date: string; p_kind: string }; Returns: undefined };
       publish_menu: {
         Args: { p_menu_id: number };
         Returns: {
@@ -966,6 +1055,58 @@ export type Database = {
       };
       release_cron_claims: { Args: { p_ids: number[]; p_kind: string }; Returns: undefined };
       release_quota: { Args: { p_order_id: string }; Returns: undefined };
+      sheet_order_rows: {
+        Args: { p_date: string };
+        Returns: {
+          cancel_note: string;
+          cancelled_by: string;
+          created_at: string;
+          customer_email: string;
+          customer_name: string;
+          dish_name: string;
+          is_simulated: boolean;
+          menu_date: string;
+          note: string;
+          order_code: string;
+          order_total: number;
+          paid_amount: number;
+          paid_at: string;
+          qty: number;
+          service_fee: number;
+          status: string;
+          swapped_from: string;
+          unit_price: number;
+        }[];
+      };
+      sheet_refund_rows: {
+        Args: { p_date: string };
+        Returns: {
+          account_name: string;
+          account_no_last4: string;
+          amount: number;
+          bank_code: string;
+          created_at: string;
+          customer_name: string;
+          done_at: string;
+          note: string;
+          order_code: string;
+          reason: string;
+        }[];
+      };
+      sheet_transaction_rows: {
+        Args: { p_date: string };
+        Returns: {
+          admin_note: string;
+          amount: number;
+          content: string;
+          is_simulated: boolean;
+          match_status: string;
+          order_code: string;
+          reference_code: string;
+          sepay_id: number;
+          transaction_at: string;
+        }[];
+      };
     };
     Enums: {
       menu_status: 'draft' | 'published' | 'closed';

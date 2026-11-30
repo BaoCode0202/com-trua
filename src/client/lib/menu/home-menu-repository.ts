@@ -68,6 +68,8 @@ async function fetchMenuItems(menuId: number): Promise<PublicMenuItem[]> {
     .from('daily_menu_items')
     .select('id, price, quota, taken, is_available, sort, dishes(name, tag)')
     .eq('menu_id', menuId)
+    // Món thêm vào thực đơn chỉ để admin đổi món (migration 016): không bán nên không hiện.
+    .eq('added_by_swap', false)
     .order('sort')
     .order('id');
   if (error) throw error;

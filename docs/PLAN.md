@@ -307,6 +307,7 @@ Quy ước: thành công `{ "data": ... }`; lỗi `{ "error": { "code": "...", "
 | `POST /api/admin/menus/:id/close` | admin | — | chốt sớm (`closes_at = now()`, cắt hạn trả tiền của đơn đang chờ), cron sẽ xử lý như chốt thường. Lỗi 409: `MENU_NOT_OPEN` |
 | `POST /api/admin/menus/:id/delivered` | admin | — | đặt `delivered_at`; gửi Discord "cơm tới rồi". Lỗi 409: `MENU_NOT_TODAY` (chỉ mâm hôm nay), `MENU_NOT_CLOSED` (menu nháp hoặc chưa tới giờ chốt), `MENU_ALREADY_DELIVERED`; 404: `MENU_NOT_FOUND` |
 | `POST /api/admin/orders/:id/cancel` | admin | `{ note?: string ≤200 }` (người đặt đọc được lý do) | đơn sau khi hủy (đơn đã trả → dòng hoàn cả phí). Lỗi 409: `NOT_CANCELLABLE`; 404: `ORDER_NOT_FOUND`; body JSON hỏng → 400 |
+| `POST /api/admin/orders/:id/swap` | admin | `{ orderItemId, qty, toMenuItemId? \| toDishId?, note? ≤200 }`, đúng một món thay (Phase 11) | đơn sau khi đổi, tiền giữ nguyên. Lỗi 404: `ORDER_NOT_FOUND`, `ORDER_ITEM_NOT_FOUND`, `SWAP_TARGET_NOT_FOUND`; 409: `ORDER_NOT_SWAPPABLE`, `SWAP_SAME_DISH`, `INVALID_QTY`, `MENU_ALREADY_DELIVERED` |
 | `POST /api/admin/transactions/:sepayId/assign` | admin | `{ orderCode: string }` (CM + 6 ký tự, gõ thường cũng được) | `{ result: 'matched' \| 'underpaid' \| 'late_payment' \| 'duplicate_payment' }`. Lỗi 409: `TX_NOT_ASSIGNABLE`; 404: `ORDER_NOT_FOUND` |
 | `POST /api/admin/transactions/:sepayId/refund` | admin | `{ bankBin, accountNo, accountName, note? }` (cùng quy tắc tài khoản nhận hoàn) | dòng hoàn `manual` cho giao dịch chưa khớp; giao dịch thành `refund_requested`. Lỗi 409: `TX_NOT_ASSIGNABLE` |
 | `POST /api/admin/transactions/:sepayId/ignore` | admin | `{ note: string 1–200 }` | bỏ qua giao dịch không cần gán, không cần hoàn (`match_status = 'ignored'`, lý do ở `admin_note`). Lỗi 409: `TX_NOT_ASSIGNABLE`, `NOTE_REQUIRED` |
@@ -925,32 +926,87 @@ Baro chốt ngày 30/11/2026:
   - Món ngoài thực đơn được thêm vào thực đơn hôm nay ở dạng ẩn (người khác không đặt được), giá mặc định của món.
 - Giao diện: Claude làm theo design hiện có, gửi ảnh chụp để duyệt.
 
+Baro thu gọn phạm vi ngày 30/11/2026: "đổi món trên đơn hàng của user và cập nhật lại là được". Bản này chỉ làm đổi món trên từng đơn.
+
 Thiết kế (migration 016, sau 015 bảo mật):
 
-- **`order_items`:** có id riêng làm khoá chính. Một đơn có thể có hai dòng cùng món khác giá (VD Gà 42K đặt sẵn, cộng Gà giữ giá 45K của Cá đã hết). Thêm cột ghi món gốc trước khi đổi.
-- **`order_item_changes`:** nhật ký từng lần đổi hoặc bỏ món: đơn, từ món nào sang món nào, số suất, giá, ghi chú, admin, thời điểm. Người đặt đọc được của mình, admin đọc tất cả, chỉ ghi qua RPC.
-- **RPC đổi món** (một đơn, đổi được một phần số suất):
+- **`order_items`:**
+  - có id riêng làm khoá chính, vì một đơn có thể có hai dòng cùng món khác giá (VD Gà 42K đặt sẵn, cộng Gà giữ giá 45K của Cá đã hết);
+  - thêm cột `swapped_from` (tên món gốc lúc đặt), `swap_note` (lời nhắn cho người đặt), `swapped_at`, `swapped_by`.
+- **`release_quota`:** gom số suất theo món trước khi trả, vì đơn có thể có hai dòng cùng món.
+- **RPC `admin_swap_order_item`** (Worker gọi, `p_admin_id` lấy từ JWT):
+  - đổi được một phần số suất của một dòng;
   - đơn phải `paid` hoặc `pending_payment`, và cơm chưa giao;
-  - chuyển `taken` từ món cũ sang món mới, không chặn theo quota vì quán đã xác nhận;
-  - cập nhật `orders.items_changed_at` để Realtime báo người đặt.
-- **RPC báo hết món** (đổi hàng loạt): đổi một món sang món khác cho các đơn được chọn, và tắt `is_available` của món hết để không ai đặt thêm.
-- **RPC bỏ món** khi không có món thay:
-  - hoàn tiền phần món đó với lý do mới `item_removed`, và giảm `total` tương ứng;
-  - nếu đơn hết món thì hủy cả đơn như admin hủy (hoàn cả phí).
-- **Worker:** route admin cho đổi món, báo hết và bỏ món. `adminId` lấy từ JWT.
+  - chuyển `taken` sang món thay; món thay hết suất thì nới quota (quán đã xác nhận);
+  - dòng mới giữ giá cũ; gộp vào dòng sẵn có cùng món, cùng giá, cùng món gốc;
+  - đổi về đúng món gốc thì bỏ đánh dấu "đã đổi";
+  - cập nhật `orders.items_changed_at` để Realtime báo người đặt và trang admin.
+- **Worker:** `POST /api/admin/orders/:id/swap` (mục 10).
+
+Để sau, khi cần:
+
+- "Báo hết" một món ở tab Gửi quán, đổi hàng loạt và tắt món đó.
+- "Bỏ món, hoàn tiền" khi không có món thay (giờ dùng "Hủy đơn").
+- Banner "Món của bạn đã được đổi".
 
 Việc:
 
-- [ ] Migration 016, kèm SQL test cho: đổi một phần, đổi gộp dòng cùng giá, đổi khác giá, báo hết hàng loạt, bỏ món, bỏ món cuối, chặn sau khi đã giao, chặn người không phải admin.
-- [ ] Worker routes, schema zod dùng chung, test.
-- [ ] Admin:
-  - tab Gửi quán: nút "Báo hết" trên mỗi món;
-  - tab Phát cơm: nút "Đổi món" trên mỗi đơn, và nhãn "Đã đổi";
-  - tab Hoàn tiền: hiện lý do mới.
-- [ ] Người đặt:
-  - thẻ đơn ghi "đổi từ … (quán hết món)";
-  - banner "Món của bạn đã được đổi" cho đơn hôm nay, tự cập nhật qua Realtime.
+- [x] Migration 016, SQL test mục 19 trong `10_scenarios.sql`: đổi một phần, gộp dòng, đổi về món gốc, món ngoài thực đơn, nới quota, các trường hợp bị chặn, hủy đơn đã đổi trả đủ suất, quyền gọi hàm.
+- [x] Worker route, schema zod dùng chung, mã lỗi, test.
+- [ ] Admin, tab Phát cơm:
+  - nút "Đổi món" và hộp đổi món;
+  - nhãn "Đã đổi" trên dòng món.
+- [ ] Người đặt: dòng món ghi "đổi từ …" kèm lời nhắn, trong "Đơn của tôi" và trang đơn.
 - [ ] E2E và axe, typecheck, lint, test xanh, ảnh chụp cho Baro duyệt.
+- [ ] Đẩy migration 016 lên prod (hỏi Baro trước).
+
+### Phase 12 — Tối ưu dung lượng và sao lưu ra Google Sheet
+
+Gói Free của Supabase giới hạn database 500 MB; tiêu chí vẫn là miễn phí.
+
+Đo trên prod ngày 30/11/2026:
+
+- Cả database 13 MB, trong đó 10 MB là catalog của Postgres (cố định), Auth 1,5 MB, dữ liệu app 560 KB.
+- Một đơn (kèm món, giao dịch, index) khoảng 3 KB. Khoảng 15 đơn/ngày thì cả năm tăng 15–20 MB.
+- Kết luận: 500 MB đủ hơn 20 năm. Không xoá hay nén dữ liệu (thêm rủi ro mà gần như không tiết kiệm được gì).
+
+Baro chốt cùng ngày:
+
+- Google Sheet **chỉ là bản sao lưu**, DB giữ nguyên.
+- Worker tự ghi bằng service account Google, miễn phí.
+- Sheet có đơn (mỗi món một dòng), giao dịch (không có payload gốc của SePay), hoàn tiền (số tài khoản chỉ còn 4 số cuối).
+
+Thiết kế:
+
+- Migration 017:
+  - bảng `sheet_backups` ghi ngày cuối đã ghi của từng loại (lỡ một đêm thì đêm sau ghi bù);
+  - các hàm chỉ đọc `sheet_order_rows`, `sheet_transaction_rows`, `sheet_refund_rows`, `database_size_bytes`, cùng `mark_sheet_backup`, chỉ service role gọi được.
+- Cron, trong giờ 2:00–2:59 sáng giờ VN (`src/worker/services/sheets-backup.ts`), ghi các ngày tới hết hôm qua:
+  - hôm qua lúc đó đã trọn, kể cả giao dịch 23:xx và giao dịch đối soát tìm lại muộn (review 30/11);
+  - đã ghi xong thì các lượt sau trong giờ đó không gọi Google; lượt lỗi thì lượt sau thử lại;
+  - lấy token bằng JWT ký RS256 (`jose`);
+  - tạo tab còn thiếu (Đơn, Giao dịch, Hoàn tiền, Tình trạng);
+  - ghi thêm dòng của các ngày chưa ghi, rồi mới đánh dấu ngày đó là đã ghi;
+  - ghi dạng RAW nên chữ người dùng gõ không thành công thức;
+  - ghi bù tối đa 7 ngày mỗi lượt (gói Free của Workers cho 50 lần gọi ra ngoài mỗi lượt).
+- Tab "Tình trạng": mỗi ngày một dòng dung lượng DB. Quá 400 MB thì báo admin qua log và Discord `#com-admin`.
+- Hoàn tiền ghi lúc đã chuyển xong (trạng thái cuối). Đơn và giao dịch là ảnh chụp lúc 2:00 sáng hôm sau.
+- Trang Quyền riêng tư thêm Google Sheets vào mục "Lưu ở đâu".
+
+Baro làm tay (Claude hướng dẫn):
+
+- [ ] Google Cloud (project đang dùng cho đăng nhập):
+  - bật "Google Sheets API";
+  - tạo service account `com-trua-sheets` (không cần quyền nào), tạo key JSON.
+- [ ] Tạo Google Sheet "Cơm Trưa · Sao lưu", Share cho email của service account với quyền Editor.
+- [ ] `npx wrangler secret put GOOGLE_SHEETS_SA_KEY < key.json`, rồi xoá file key. `npx wrangler secret put GOOGLE_SHEETS_ID` (đoạn id trong link của Sheet).
+
+Việc:
+
+- [x] Migration 017, SQL test mục 20.
+- [x] Worker: client Google Sheets, bước sao lưu trong cron, test (token ký đúng, tab, RAW, không đánh dấu khi ghi lỗi, ghi bù, cảnh báo 400 MB).
+- [x] Trang Quyền riêng tư.
+- [ ] Đẩy migration 016 và 017 lên prod (hỏi Baro trước), đặt secret, xem đêm đầu tiên ghi đủ 4 tab.
 
 ---
 

@@ -1,4 +1,5 @@
 import { supabase } from '@client/lib/supabase';
+import { toOrderLines } from './order-line';
 import type { MyOrder } from './my-orders';
 
 /** Trang "Đơn của tôi" chỉ hiện chừng này đơn gần nhất. */
@@ -13,7 +14,7 @@ export async function fetchMyOrders(userId: string): Promise<MyOrder[]> {
     .from('orders')
     // Một chuỗi liền (không nối bằng +) để supabase-js suy ra được kiểu dữ liệu trả về.
     .select(
-      'id, code, status, total, service_fee, paid_amount, note, payment_expires_at, created_at, menu_id, order_items(menu_item_id, dish_name, qty, unit_price), daily_menus(menu_date, closes_at, delivered_at), refunds(amount, status, done_at)',
+      'id, code, status, total, service_fee, paid_amount, note, payment_expires_at, created_at, menu_id, order_items(id, menu_item_id, dish_name, qty, unit_price, swapped_from, swap_note), daily_menus(menu_date, closes_at, delivered_at), refunds(amount, status, done_at)',
     )
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
@@ -38,12 +39,7 @@ export async function fetchMyOrders(userId: string): Promise<MyOrder[]> {
         menuDate: row.daily_menus.menu_date,
         menuClosesAt: row.daily_menus.closes_at,
         deliveredAt: row.daily_menus.delivered_at,
-        lines: row.order_items.map((line) => ({
-          menuItemId: line.menu_item_id,
-          dishName: line.dish_name,
-          qty: line.qty,
-          unitPrice: line.unit_price,
-        })),
+        lines: toOrderLines(row.order_items),
         refunds: row.refunds.map((refund) => ({
           amount: refund.amount,
           status: refund.status,

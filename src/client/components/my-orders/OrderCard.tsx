@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { Button } from '@client/components/ui/button';
 import { buttonVariants } from '@client/components/ui/button-variants';
+import { SwapDetailNote } from '@client/components/order/SwapDetailNote';
 import { Icon } from '@client/components/ui/icon';
 import { formatCountdown } from '@client/lib/countdown';
 import {
@@ -150,11 +151,14 @@ export function OrderCard(props: OrderCardProps) {
       <div className="flex flex-col gap-1.5 px-3.5 pt-2.5 pb-3 sm:px-5 sm:pt-3.5 sm:pb-4">
         <ul className="m-0 flex list-none flex-wrap gap-x-3.5 gap-y-1 p-0 sm:gap-x-[18px] sm:gap-y-1.5">
           {order.lines.map((line) => (
-            <li key={line.menuItemId} className="flex items-baseline gap-1.5">
-              <span className="font-semibold">{line.dishName}</span>
-              <span className="font-hand text-[19px] leading-none text-son-dark sm:text-xl">
-                x{line.qty}
+            <li key={line.id} className="flex flex-col gap-0.5">
+              <span className="flex items-baseline gap-1.5">
+                <span className="font-semibold">{line.dishName}</span>
+                <span className="font-hand text-[19px] leading-none text-son-dark sm:text-xl">
+                  x{line.qty}
+                </span>
               </span>
+              <SwapDetailNote line={line} />
             </li>
           ))}
         </ul>

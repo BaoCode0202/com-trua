@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import type { AdminMenuDto } from '@shared/admin-api';
 import {
   adminCancelBodySchema,
+  adminSwapBodySchema,
   acceptSuspectBodySchema,
   assignTransactionBodySchema,
   dismissSuspectBodySchema,
@@ -20,6 +21,7 @@ import { runInBackground } from '../lib/background';
 import {
   acceptSuspectTransaction,
   adminCancelOrder,
+  adminSwapOrderItem,
   assignTransaction,
   dismissSuspectTransaction,
   ignoreUnmatchedTransaction,
@@ -118,6 +120,20 @@ export function createAdminRoutes(getDb: GetAdminDb) {
         if (!orderId.success || !body.success) return badRequest(c);
 
         const order = await adminCancelOrder(getDb(c.env), orderId.data, body.data.note);
+        return ok<OrderDto>(c, toOrderDto(order));
+      })
+      // Quán báo hết món: admin đổi món trên một dòng của đơn, tiền đơn giữ nguyên (Phase 11).
+      .post('/orders/:id/swap', async (c) => {
+        const orderId = orderIdSchema.safeParse(c.req.param('id'));
+        const body = adminSwapBodySchema.safeParse(await readJson(c));
+        if (!orderId.success || !body.success) return badRequest(c);
+
+        const order = await adminSwapOrderItem(
+          getDb(c.env),
+          c.get('userId'),
+          orderId.data,
+          body.data,
+        );
         return ok<OrderDto>(c, toOrderDto(order));
       })
       .post('/transactions/:sepayId/assign', async (c) => {

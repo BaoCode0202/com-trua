@@ -19,6 +19,7 @@ describe('toAdminMenuItem', () => {
       taken: 2,
       is_available: true,
       sort: 2,
+      added_by_swap: false,
       dishes: { name: 'Cá kho riềng', tag: null },
     };
 
@@ -37,6 +38,7 @@ describe('toAdminMenuItem', () => {
       isAvailable: true,
       sort: 2,
       hasOrders: true,
+      isSwapOnly: false,
     });
   });
 
@@ -49,6 +51,7 @@ describe('toAdminMenuItem', () => {
       taken: 0,
       is_available: false,
       sort: 3,
+      added_by_swap: false,
       dishes: { name: 'Nem rán', tag: 'Giòn' },
     };
 
@@ -57,7 +60,7 @@ describe('toAdminMenuItem', () => {
 });
 
 describe('itemsToCopy', () => {
-  test('copies dish, price, quota and on/off of the previous menu, skipping archived dishes', () => {
+  test('copies dish, price, quota and on/off of the previous menu, skipping archived and swap-only dishes', () => {
     // Arrange
     const previous = [
       {
@@ -66,6 +69,7 @@ describe('itemsToCopy', () => {
         quota: null,
         is_available: true,
         sort: 1,
+        added_by_swap: false,
         dishes: { is_archived: false },
       },
       {
@@ -74,6 +78,7 @@ describe('itemsToCopy', () => {
         quota: 6,
         is_available: false,
         sort: 2,
+        added_by_swap: false,
         dishes: { is_archived: false },
       },
       {
@@ -82,7 +87,18 @@ describe('itemsToCopy', () => {
         quota: 4,
         is_available: true,
         sort: 3,
+        added_by_swap: false,
         dishes: { is_archived: true },
+      },
+      // Món chỉ để đổi món (migration 016): không chép sang ngày khác.
+      {
+        dish_id: 4,
+        price: 35000,
+        quota: null,
+        is_available: false,
+        sort: 4,
+        added_by_swap: true,
+        dishes: { is_archived: false },
       },
     ];
 
@@ -98,19 +114,20 @@ describe('itemsToCopy', () => {
 });
 
 describe('countCopyableItems', () => {
-  test('does not count dishes that were archived since', () => {
+  test('does not count archived or swap-only dishes', () => {
     const rows = [
-      { dishes: { is_archived: false } },
-      { dishes: { is_archived: true } },
-      { dishes: { is_archived: false } },
-      { dishes: null },
+      { added_by_swap: false, dishes: { is_archived: false } },
+      { added_by_swap: false, dishes: { is_archived: true } },
+      { added_by_swap: false, dishes: { is_archived: false } },
+      { added_by_swap: false, dishes: null },
+      { added_by_swap: true, dishes: { is_archived: false } },
     ];
 
     expect(countCopyableItems(rows)).toBe(2);
   });
 
   test('is 0 when every dish of the menu is archived', () => {
-    expect(countCopyableItems([{ dishes: { is_archived: true } }])).toBe(0);
+    expect(countCopyableItems([{ added_by_swap: false, dishes: { is_archived: true } }])).toBe(0);
     expect(countCopyableItems([])).toBe(0);
   });
 });

@@ -103,6 +103,11 @@ export function PrivacyPage() {
               <li>Supabase: cơ sở dữ liệu và đăng nhập (máy chủ ở Singapore).</li>
               <li>Cloudflare: chạy app.</li>
               <li>Google: đăng nhập bằng tài khoản công ty.</li>
+              <li>
+                Google Sheets: bản sao lưu mỗi đêm của đơn, giao dịch và khoản hoàn (số tài khoản
+                nhận hoàn chỉ còn 4 số cuối), nằm trong Google Drive của người quản trị app và chỉ
+                người quản trị xem được.
+              </li>
               <li>SePay: nhận thông báo giao dịch từ ngân hàng của quán.</li>
               <li>
                 VietQR: tạo ảnh mã QR từ số tài khoản của quán, số tiền và mã đơn. Ảnh QR không chứa

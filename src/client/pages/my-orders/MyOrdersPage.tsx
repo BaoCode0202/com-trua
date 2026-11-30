@@ -19,6 +19,7 @@ import {
 import { RefundAccountBanner } from '@client/components/my-orders/RefundAccountBanner';
 import { RefundAccountPanel } from '@client/components/my-orders/RefundAccountPanel';
 import { useCancelFlow } from '@client/components/my-orders/useCancelFlow';
+import { useMyOrdersLive } from '@client/components/my-orders/useMyOrdersLive';
 import { useAccountName } from '@client/hooks/useAccountName';
 import { useMyOrders, useRefundAccount } from '@client/hooks/useMyOrders';
 import { usePaymentSettings } from '@client/hooks/usePaymentSettings';
@@ -61,6 +62,7 @@ function useFilterParam(): [MyOrdersFilter, (filter: MyOrdersFilter) => void] {
 /** Trang "Đơn của tôi" (`/my-orders`, PLAN mục 15.5, mockup DonCuaToi, DonCuaToiMobile). */
 export function MyOrdersPage() {
   const ordersQuery = useMyOrders();
+  useMyOrdersLive();
   const accountQuery = useRefundAccount();
   const deliveryTime = usePaymentSettings().data?.deliveryTime ?? null;
   const givenName = getGivenName(useAccountName());

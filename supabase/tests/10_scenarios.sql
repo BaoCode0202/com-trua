@@ -789,6 +789,132 @@ select case when :user18e = 0 and :admin18e >= 3
              and has_function_privilege('service_role', 'dismiss_suspect_transaction(bigint,uuid,text)', 'execute')
   then 'OK 18f chỉ admin đọc, chỉ Worker xử lý giao dịch nghi trùng' else 'FAIL 18f' end;
 
+-- 19. Admin đổi món trên đơn (migration 016). Menu ngày xa, người mới, món riêng.
+insert into auth.users (id, email, raw_user_meta_data)
+values ('00000000-0000-0000-0000-000000000019', 'hoa19@ticketbox.vn', '{"name":"Hoa"}');
+insert into dishes (name, default_price) values ('Cá kho 19', 45000) returning id as d19a \gset
+insert into dishes (name, default_price) values ('Gà rang 19', 42000) returning id as d19b \gset
+insert into dishes (name, default_price) values ('Thịt kho 19', 39000) returning id as d19c \gset
+insert into daily_menus (menu_date, status, published_at) values ('2099-09-01', 'published', now()) returning id as m19 \gset
+insert into daily_menu_items (menu_id, dish_id, price) values (:m19, :d19a, 40000) returning id as i19a \gset
+insert into daily_menu_items (menu_id, dish_id, price, quota) values (:m19, :d19b, 45000, 1) returning id as i19b \gset
+select id as o19, total as t19 from create_order('00000000-0000-0000-0000-000000000019', :m19,
+  jsonb_build_array(jsonb_build_object('menu_item_id', :i19a, 'qty', 2),
+                    jsonb_build_object('menu_item_id', :i19b, 'qty', 1)), null, 'k19') \gset
+select id as l19a from order_items where order_id = :'o19' and menu_item_id = :i19a \gset
+-- 19a. Đổi 1 trong 2 suất Cá sang Gà (Gà đã hết suất): dòng mới giữ giá Cá, tiền đơn giữ nguyên
+select status as s19a from admin_swap_order_item(:'admin', :'o19', :l19a, 1, :i19b, null, 'Quán báo hết món') \gset
+select case when (select total = :t19 and items_changed_at is not null from orders where id = :'o19')
+             and (select qty from order_items where id = :l19a) = 1
+             and exists (select 1 from order_items where order_id = :'o19' and menu_item_id = :i19b
+                           and unit_price = 40000 and qty = 1 and swapped_from = 'Cá kho 19'
+                           and swap_note = 'Quán báo hết món' and swapped_by = :'admin' and swapped_at is not null)
+             and exists (select 1 from order_items where order_id = :'o19' and menu_item_id = :i19b
+                           and unit_price = 45000 and qty = 1 and swapped_from is null)
+             and (select taken from daily_menu_items where id = :i19a) = 1
+             and (select taken = 2 and quota = 2 from daily_menu_items where id = :i19b)
+  then 'OK 19a đổi 1 suất: tiền giữ nguyên, dòng mới giữ giá cũ, chuyển suất và nới quota' else 'FAIL 19a' end;
+-- 19b. Đổi nốt suất Cá còn lại: gộp vào dòng đã đổi cùng giá, dòng Cá hết thì xoá
+select status as s19b from admin_swap_order_item(:'admin', :'o19', :l19a, 1, :i19b, null, null) \gset
+select case when not exists (select 1 from order_items where id = :l19a)
+             and (select qty = 2 and swap_note = 'Quán báo hết món' from order_items
+                   where order_id = :'o19' and menu_item_id = :i19b and swapped_from = 'Cá kho 19')
+             and (select count(*) from order_items where order_id = :'o19') = 2
+             and (select taken from daily_menu_items where id = :i19a) = 0
+             and (select taken = 3 and quota = 3 from daily_menu_items where id = :i19b)
+             and (select total from orders where id = :'o19') = :t19
+  then 'OK 19b đổi nốt: gộp vào dòng đã đổi cùng giá, dòng cũ hết thì xoá' else 'FAIL 19b' end;
+-- 19c. Đổi 1 suất về đúng món gốc: hết đánh dấu "đã đổi"
+select id as l19s from order_items where order_id = :'o19' and swapped_from = 'Cá kho 19' \gset
+select status as s19c from admin_swap_order_item(:'admin', :'o19', :l19s, 1, :i19a, null, null) \gset
+select id as l19r from order_items where order_id = :'o19' and menu_item_id = :i19a \gset
+select case when (select unit_price = 40000 and qty = 1 and swapped_from is null and swapped_at is null
+                    from order_items where id = :l19r)
+             and (select qty from order_items where id = :l19s) = 1
+  then 'OK 19c đổi về đúng món gốc thì hết đánh dấu đã đổi' else 'FAIL 19c' end;
+-- 19d. Món ngoài thực đơn (danh mục): thêm ẩn vào menu ngày đó với giá mặc định, dòng giữ giá cũ
+select status as s19d from admin_swap_order_item(:'admin', :'o19', :l19r, 1, null, :d19c, 'Quán gợi ý món khác') \gset
+select case when exists (select 1 from daily_menu_items where menu_id = :m19 and dish_id = :d19c
+                           and not is_available and added_by_swap and price = 39000 and taken = 1 and quota is null)
+             and not exists (select 1 from daily_menu_items where menu_id = :m19 and added_by_swap and dish_id <> :d19c)
+             and exists (select 1 from order_items oi join daily_menu_items mi on mi.id = oi.menu_item_id
+                          where oi.order_id = :'o19' and mi.dish_id = :d19c and oi.dish_name = 'Thịt kho 19'
+                            and oi.unit_price = 40000 and oi.swapped_from = 'Cá kho 19')
+             and (select total from orders where id = :'o19') = :t19
+  then 'OK 19d món ngoài thực đơn: thêm ẩn vào menu ngày đó, dòng giữ giá cũ' else 'FAIL 19d' end;
+-- 19e. Các trường hợp bị chặn
+create function pg_temp.swap_error(p_admin uuid, p_order uuid, p_line bigint, p_qty int,
+                                   p_item bigint, p_dish bigint) returns text
+language plpgsql as $$
+begin
+  perform admin_swap_order_item(p_admin, p_order, p_line, p_qty, p_item, p_dish, null);
+  return 'không lỗi';
+exception when others then return sqlerrm;
+end $$;
+select id as l19x from order_items where order_id = :'o19' and menu_item_id = :i19b and swapped_from is null \gset
+update daily_menus set delivered_at = now() where id = :m19;
+select pg_temp.swap_error(:'admin', :'o19', :l19x, 1, :i19a, null) as e19delivered \gset
+update daily_menus set delivered_at = null where id = :m19;
+select case when pg_temp.swap_error(:'admin', :'o19', :l19x, 1, :i19b, null) = 'SWAP_SAME_DISH'
+             and pg_temp.swap_error(:'admin', :'o19', :l19x, 5, :i19a, null) = 'INVALID_QTY'
+             and pg_temp.swap_error(:'admin', :'o18', :l19x, 1, :i19a, null) = 'ORDER_ITEM_NOT_FOUND'
+             and pg_temp.swap_error('00000000-0000-0000-0000-000000000019', :'o19', :l19x, 1, :i19a, null) = 'FORBIDDEN'
+             and pg_temp.swap_error(:'admin', :'o19', :l19x, 1, null, null) = 'SWAP_TARGET_NOT_FOUND'
+             and pg_temp.swap_error(:'admin', :'o19', :l19x, 1, :i18, null) = 'SWAP_TARGET_NOT_FOUND'
+             and :'e19delivered' = 'MENU_ALREADY_DELIVERED'
+  then 'OK 19e chặn: cùng món, quá số suất, dòng của đơn khác, không phải admin, món ngoài menu ngày đó, cơm đã tới'
+  else 'FAIL 19e' end;
+-- 19f. Hủy đơn đã đổi: trả đủ suất của từng món, kể cả món có hai dòng (Gà 45K và Gà giữ giá 40K)
+select status as s19f from admin_cancel_order(:'o19', 'thử trả suất') \gset
+select case when (select taken from daily_menu_items where id = :i19a) = 0
+             and (select taken from daily_menu_items where id = :i19b) = 0
+             and (select taken from daily_menu_items where menu_id = :m19 and dish_id = :d19c) = 0
+             and pg_temp.swap_error(:'admin', :'o19', :l19x, 1, :i19a, null) = 'ORDER_NOT_SWAPPABLE'
+  then 'OK 19f hủy đơn đã đổi: trả đủ suất từng món; đơn đã hủy không đổi được' else 'FAIL 19f' end;
+-- 19g. Chỉ Worker gọi được
+select case when not has_function_privilege('anon', 'admin_swap_order_item(uuid,uuid,bigint,int,bigint,bigint,text)', 'execute')
+             and not has_function_privilege('authenticated', 'admin_swap_order_item(uuid,uuid,bigint,int,bigint,bigint,text)', 'execute')
+             and has_function_privilege('service_role', 'admin_swap_order_item(uuid,uuid,bigint,int,bigint,bigint,text)', 'execute')
+  then 'OK 19g chỉ Worker gọi được hàm đổi món' else 'FAIL 19g' end;
+
+-- 20. Sao lưu ra Google Sheet (migration 017)
+-- 20a. Dòng đơn: mỗi món một dòng, có món gốc của dòng đã đổi (đơn của mục 19, ngày 2099-09-01)
+select count(*) as n20a, count(*) filter (where swapped_from = 'Cá kho 19') as sw20a,
+       bool_and(status = 'cancelled' and customer_email = 'hoa19@ticketbox.vn') as ok20a
+  from sheet_order_rows('2099-09-01') \gset
+select case when :n20a = 3 and :sw20a = 2 and :'ok20a' = 't'
+  then 'OK 20a dòng đơn: mỗi món một dòng, ghi món gốc của dòng đã đổi' else 'FAIL 20a' end;
+-- 20b. Hoàn tiền đã chuyển: số tài khoản chỉ còn 4 số cuối
+insert into refunds (user_id, amount, reason, status, done_at, to_bank_code, to_account_no, to_account_name)
+values ('00000000-0000-0000-0000-000000000019', 20000, 'manual', 'done', now(), '970415', '0123456789', 'NGUYEN THI HOA');
+select count(*) as n20b, bool_and(account_no_last4 = '****6789') as ok20b
+  from sheet_refund_rows((now() at time zone 'Asia/Ho_Chi_Minh')::date) where amount = 20000 \gset
+select case when :n20b = 1 and :'ok20b' = 't'
+             and not exists (select 1 from sheet_refund_rows((now() at time zone 'Asia/Ho_Chi_Minh')::date)
+                              where account_no_last4 like '%0123%')
+  then 'OK 20b hoàn tiền: số tài khoản chỉ còn 4 số cuối' else 'FAIL 20b' end;
+-- 20c. Giao dịch theo ngày giờ ngân hàng, đánh dấu giao dịch giả lập, không có payload gốc
+insert into bank_transactions (sepay_id, amount, content, transaction_date, match_status, raw)
+values (-2001, 5000, 'thử sao lưu', now(), 'no_order', '{"bí mật":"không ra Sheet"}');
+select count(*) as n20c, bool_and(is_simulated) as sim20c
+  from sheet_transaction_rows((now() at time zone 'Asia/Ho_Chi_Minh')::date) where sepay_id = -2001 \gset
+select case when :n20c = 1 and :'sim20c' = 't' then 'OK 20c giao dịch: theo ngày ngân hàng, đánh dấu giả lập'
+  else 'FAIL 20c' end;
+-- 20d. Ngày đã sao lưu không bao giờ lùi; đo được dung lượng DB; chỉ Worker gọi được
+select mark_sheet_backup('orders', '2099-12-31');
+select mark_sheet_backup('orders', '2099-01-01');
+select case when (select last_date = '2099-12-31' from sheet_backups where kind = 'orders')
+             and database_size_bytes() > 0
+             and not exists (
+               select 1 from unnest(array['anon', 'authenticated']) as r(role_name),
+                             unnest(array['sheet_order_rows(date)', 'sheet_transaction_rows(date)',
+                                          'sheet_refund_rows(date)', 'database_size_bytes()',
+                                          'mark_sheet_backup(text,date)']) as f(fn)
+                where has_function_privilege(r.role_name, f.fn, 'execute'))
+             and has_function_privilege('service_role', 'sheet_order_rows(date)', 'execute')
+             and not has_table_privilege('authenticated', 'sheet_backups', 'select')
+  then 'OK 20d ngày sao lưu không lùi; đo dung lượng; chỉ Worker gọi được' else 'FAIL 20d' end;
+
 -- 9. Tới giờ chốt
 update daily_menus set closes_at = now() - interval '1 second';
 select id, status from close_due_menus();

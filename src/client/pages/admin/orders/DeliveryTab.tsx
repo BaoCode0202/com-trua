@@ -11,13 +11,16 @@ import {
 import {
   canAdminCancel,
   deliveryOrders,
+  type BoardMenu,
   type BoardOrder,
   type OrdersBoard,
 } from '@client/lib/admin/orders-board';
 import { cn } from '@client/lib/utils';
 import { AdminCancelDialog } from './AdminCancelDialog';
+import { OrderLines } from './OrderLines';
 import { OrderStatusChip, SimulatedChip, TabEmpty } from './OrdersParts';
-import { linesText } from './orders-view';
+import { SwapDialog } from './SwapDialog';
+import { canSwapOrder } from './swap-view';
 import { useRowDialog } from './useRowDialog';
 
 interface DeliveryTabProps {
@@ -26,35 +29,61 @@ interface DeliveryTabProps {
   fallbackRef: RefObject<HTMLElement | null>;
 }
 
-type OpenCancel = (order: BoardOrder, trigger: HTMLElement) => void;
+type OpenRowDialog = (order: BoardOrder, trigger: HTMLElement) => void;
 
-interface CancelButtonProps {
+interface RowActionsProps {
   order: BoardOrder;
-  onCancel: OpenCancel;
+  menu: BoardMenu | null;
+  onSwap: OpenRowDialog;
+  onCancel: OpenRowDialog;
   className?: string;
 }
 
-function CancelButton({ order, onCancel, className }: CancelButtonProps) {
-  if (!canAdminCancel(order)) return null;
+const ACTION_CLASS = 'rounded-md border-2 px-3 font-body text-[13.5px] font-bold shadow-none';
+
+/** "Đổi món" (đơn còn hiệu lực, cơm chưa tới) và "Hủy đơn" của một đơn. */
+function RowActions({ order, menu, onSwap, onCancel, className }: RowActionsProps) {
+  const canSwap = canSwapOrder(order, menu);
+  const canCancel = canAdminCancel(order);
+  if (!canSwap && !canCancel) return null;
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      aria-label={`Hủy đơn ${order.code} của ${order.customerName}`}
-      className={cn(
-        'rounded-md border-2 px-3 font-body text-[13.5px] font-bold text-son-dark shadow-none',
-        className,
+    <span className={cn('inline-flex flex-wrap justify-end gap-2', className)}>
+      {canSwap && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Đổi món đơn ${order.code} của ${order.customerName}`}
+          className={cn(ACTION_CLASS, 'text-ink')}
+          onClick={(event) => onSwap(order, event.currentTarget)}
+        >
+          Đổi món
+        </Button>
       )}
-      onClick={(event) => onCancel(order, event.currentTarget)}
-    >
-      Hủy đơn
-    </Button>
+      {canCancel && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Hủy đơn ${order.code} của ${order.customerName}`}
+          className={cn(ACTION_CLASS, 'text-son-dark')}
+          onClick={(event) => onCancel(order, event.currentTarget)}
+        >
+          Hủy đơn
+        </Button>
+      )}
+    </span>
   );
 }
 
 const CELL = 'px-2 py-2.5';
 
-function DeliveryTable({ orders, onCancel }: { orders: BoardOrder[]; onCancel: OpenCancel }) {
+interface DeliveryListProps {
+  orders: BoardOrder[];
+  menu: BoardMenu | null;
+  onSwap: OpenRowDialog;
+  onCancel: OpenRowDialog;
+}
+
+function DeliveryTable({ orders, menu, onSwap, onCancel }: DeliveryListProps) {
   return (
     <Table label="Danh sách phát cơm" variant="bare" className="text-[14.5px]">
       <TableHeader className="border-b-0 bg-transparent text-[12.5px] tracking-[0.06em]">
@@ -72,7 +101,9 @@ function DeliveryTable({ orders, onCancel }: { orders: BoardOrder[]; onCancel: O
           <TableRow key={order.id} className="border-t-[1.5px] border-b-0">
             <TableCell className={cn(CELL, 'pl-[18px] font-bold')}>{order.customerName}</TableCell>
             <TableCell className={cn(CELL, 'font-mono text-[13.5px]')}>{order.code}</TableCell>
-            <TableCell className={CELL}>{linesText(order.lines)}</TableCell>
+            <TableCell className={cn(CELL, 'py-1.5')}>
+              <OrderLines lines={order.lines} />
+            </TableCell>
             <TableCell className={cn(CELL, 'text-ink-muted')}>{order.note ?? '—'}</TableCell>
             <TableCell className={CELL}>
               <span className="flex flex-col items-start gap-1">
@@ -81,7 +112,13 @@ function DeliveryTable({ orders, onCancel }: { orders: BoardOrder[]; onCancel: O
               </span>
             </TableCell>
             <TableCell className={cn(CELL, 'py-1.5 pr-[18px] text-right')}>
-              <CancelButton order={order} onCancel={onCancel} />
+              <RowActions
+                order={order}
+                menu={menu}
+                onSwap={onSwap}
+                onCancel={onCancel}
+                className="flex-nowrap"
+              />
             </TableCell>
           </TableRow>
         ))}
@@ -91,7 +128,7 @@ function DeliveryTable({ orders, onCancel }: { orders: BoardOrder[]; onCancel: O
 }
 
 /** Dưới 768px bảng thành từng thẻ xếp chồng. */
-function DeliveryCards({ orders, onCancel }: { orders: BoardOrder[]; onCancel: OpenCancel }) {
+function DeliveryCards({ orders, menu, onSwap, onCancel }: DeliveryListProps) {
   return (
     <ul aria-label="Danh sách phát cơm" className="m-0 flex list-none flex-col gap-3 p-3.5">
       {orders.map((order) => (
@@ -107,19 +144,33 @@ function DeliveryCards({ orders, onCancel }: { orders: BoardOrder[]; onCancel: O
             </span>
           </span>
           <span className="font-mono text-[13px] text-ink-muted">{order.code}</span>
-          <span>{linesText(order.lines)}</span>
+          <OrderLines lines={order.lines} />
           {order.note && <span className="text-sm text-ink-muted">Ghi chú: {order.note}</span>}
-          <CancelButton order={order} onCancel={onCancel} className="mt-1 self-end" />
+          <RowActions
+            order={order}
+            menu={menu}
+            onSwap={onSwap}
+            onCancel={onCancel}
+            className="mt-1 self-end"
+          />
         </li>
       ))}
     </ul>
   );
 }
 
-/** Tab "Phát cơm": theo người đặt, kèm trạng thái và nút admin hủy đơn. */
+/** Tab "Phát cơm": theo người đặt, kèm trạng thái, nút đổi món và nút admin hủy đơn. */
 export function DeliveryTab({ board, now, fallbackRef }: DeliveryTabProps) {
   const orders = deliveryOrders(board.orders, now);
-  const dialog = useRowDialog({ fallbackRef, items: board.orders, idOf: (order) => order.id });
+  const idOf = (order: BoardOrder) => order.id;
+  const cancelDialog = useRowDialog({ fallbackRef, items: board.orders, idOf });
+  const swapDialog = useRowDialog({ fallbackRef, items: board.orders, idOf });
+  const list = {
+    orders,
+    menu: board.menu,
+    onSwap: swapDialog.openFor,
+    onCancel: cancelDialog.openFor,
+  };
 
   // Hộp luôn được vẽ: hủy đơn cuối cùng thì danh sách trống nhưng hộp vẫn phải đóng êm.
   const content =
@@ -133,17 +184,18 @@ export function DeliveryTab({ board, now, fallbackRef }: DeliveryTabProps) {
     ) : (
       <>
         <div className="hidden md:block">
-          <DeliveryTable orders={orders} onCancel={dialog.openFor} />
+          <DeliveryTable {...list} />
         </div>
         <div className="md:hidden">
-          <DeliveryCards orders={orders} onCancel={dialog.openFor} />
+          <DeliveryCards {...list} />
         </div>
       </>
     );
   return (
     <>
       {content}
-      <AdminCancelDialog dialog={dialog} />
+      <AdminCancelDialog dialog={cancelDialog} />
+      {board.menu && <SwapDialog dialog={swapDialog} menuDate={board.menu.menuDate} />}
     </>
   );
 }

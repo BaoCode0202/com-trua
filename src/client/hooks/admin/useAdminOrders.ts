@@ -16,6 +16,7 @@ import type {
   AcceptSuspectBody,
   AcceptSuspectDto,
   AdminCancelBody,
+  AdminSwapBody,
   AssignTransactionBody,
   AssignTransactionDto,
   DismissSuspectBody,
@@ -148,6 +149,11 @@ export interface AdminCancelInput extends AdminCancelBody {
   orderId: string;
 }
 
+export interface AdminSwapInput {
+  orderId: string;
+  body: AdminSwapBody;
+}
+
 export interface AssignTransactionInput extends AssignTransactionBody {
   sepayId: number;
 }
@@ -192,6 +198,13 @@ export function useMarkDelivered() {
 export function useAdminCancelOrder() {
   return useAdminWrite(({ orderId, note }: AdminCancelInput, token) =>
     postApi<OrderDto>(`/admin/orders/${encodeURIComponent(orderId)}/cancel`, token, { note }),
+  );
+}
+
+/** Đổi món trên một dòng của đơn (Phase 11): tiền đơn giữ nguyên, người đặt được báo. */
+export function useAdminSwapOrderItem() {
+  return useAdminWrite(({ orderId, body }: AdminSwapInput, token) =>
+    postApi<OrderDto>(`/admin/orders/${encodeURIComponent(orderId)}/swap`, token, body),
   );
 }
 

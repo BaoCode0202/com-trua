@@ -79,8 +79,10 @@ function menusRows(db: FakeDb, params: URLSearchParams): Row[] {
 
 function menuItemsRows(db: FakeDb, params: URLSearchParams): Row[] {
   const menuId = Number(valueOf(params, 'menu_id', 'eq'));
+  const hideSwapOnly = valueOf(params, 'added_by_swap', 'eq') === 'false';
   return db.menuItems
     .filter((item) => item.menu_id === menuId)
+    .filter((item) => !(hideSwapOnly && item.added_by_swap === true))
     .sort((a, b) => a.sort - b.sort || a.id - b.id)
     .map((item) => {
       const dish = dishOf(db, item.dish_id);

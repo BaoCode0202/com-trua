@@ -33,13 +33,21 @@ function order(overrides: Partial<BoardOrder> = {}): BoardOrder {
     createdAt: '2026-11-30T02:10:00Z',
     paymentExpiresAt: '2026-11-30T02:25:00Z',
     customerName: 'Trung',
-    lines: [
-      { menuItemId: 1, dishName: 'Thịt rang cháy cạnh', qty: 1, unitPrice: 40000 },
-      { menuItemId: 3, dishName: 'Gà rang gừng', qty: 2, unitPrice: 42000 },
-    ],
+    lines: [line(1, 1, 'Thịt rang cháy cạnh', 1, 40000), line(2, 3, 'Gà rang gừng', 2, 42000)],
     isSimulated: false,
     ...overrides,
   };
+}
+
+function line(
+  id: number,
+  menuItemId: number,
+  dishName: string,
+  qty: number,
+  unitPrice: number,
+  swappedFrom: string | null = null,
+): BoardOrder['lines'][number] {
+  return { id, menuItemId, dishName, qty, unitPrice, swappedFrom, swapNote: null };
 }
 
 function refund(overrides: Partial<PendingRefund> = {}): PendingRefund {
@@ -60,12 +68,25 @@ function refund(overrides: Partial<PendingRefund> = {}): PendingRefund {
 }
 
 describe('dishSummary and shopMessage', () => {
+  test('sums a dish that appears on two lines after a swap (different prices)', () => {
+    const summary = dishSummary([
+      order({
+        lines: [
+          line(1, 3, 'Gà rang gừng', 1, 42000),
+          line(2, 3, 'Gà rang gừng', 2, 45000, 'Cá kho riềng'),
+        ],
+      }),
+    ]);
+    expect(summary).toEqual([{ menuItemId: 3, dishName: 'Gà rang gừng', qty: 3, total: 132000 }]);
+    expect(shopMessage('2026-11-30', summary)).toContain('- Gà rang gừng x3');
+  });
+
   test('adds up portions and money per dish over paid orders only', () => {
     const summary = dishSummary([
       order(),
       order({
         id: 'o2',
-        lines: [{ menuItemId: 3, dishName: 'Gà rang gừng', qty: 1, unitPrice: 42000 }],
+        lines: [line(3, 3, 'Gà rang gừng', 1, 42000)],
       }),
       order({ id: 'o3', status: 'pending_payment' }),
       order({ id: 'o4', status: 'cancelled' }),

@@ -1,5 +1,6 @@
 import type { OrderStatus } from '@shared/order-api';
 import { supabase } from '@client/lib/supabase';
+import { toOrderLines, type OrderLine } from './order-line';
 
 // Đọc đơn của chính mình thẳng từ Supabase (RLS: người dùng chỉ thấy đơn của mình; admin thấy
 // tất cả nên luôn lọc thêm theo user_id).
@@ -9,12 +10,8 @@ export interface PendingOrderRef {
   code: string;
 }
 
-export interface OrderLineView {
-  menuItemId: number;
-  dishName: string;
-  qty: number;
-  unitPrice: number;
-}
+/** Dòng món của đơn (có id riêng và thông tin đổi món, Phase 11). */
+export type OrderLineView = OrderLine;
 
 export interface OrderView {
   id: string;
@@ -58,7 +55,7 @@ export async function fetchOrder(userId: string, orderId: string): Promise<Order
     .from('orders')
     // Một chuỗi liền (không nối bằng +) để supabase-js suy ra được kiểu dữ liệu trả về.
     .select(
-      'id, code, status, total, service_fee, paid_amount, note, payment_expires_at, menu_id, order_items(menu_item_id, dish_name, qty, unit_price), daily_menus(menu_date, closes_at)',
+      'id, code, status, total, service_fee, paid_amount, note, payment_expires_at, menu_id, order_items(id, menu_item_id, dish_name, qty, unit_price, swapped_from, swap_note), daily_menus(menu_date, closes_at)',
     )
     .eq('id', orderId)
     .eq('user_id', userId)
@@ -76,12 +73,7 @@ export async function fetchOrder(userId: string, orderId: string): Promise<Order
     paidAmount: data.paid_amount,
     note: data.note,
     paymentExpiresAt: data.payment_expires_at,
-    lines: data.order_items.map((line) => ({
-      menuItemId: line.menu_item_id,
-      dishName: line.dish_name,
-      qty: line.qty,
-      unitPrice: line.unit_price,
-    })),
+    lines: toOrderLines(data.order_items),
     menuId: data.menu_id,
     menuDate: data.daily_menus.menu_date,
     menuClosesAt: data.daily_menus.closes_at,

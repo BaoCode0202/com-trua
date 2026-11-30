@@ -1,5 +1,6 @@
 import type {
   AcceptSuspectResult,
+  AdminSwapBody,
   AssignResult,
   ManualRefundBody,
   RefundDto,
@@ -29,6 +30,33 @@ export async function adminCancelOrder(
     p_note: note ?? '',
   });
   if (error) throwRpcFailure('admin_cancel_order', error);
+  return data as OrderRow;
+}
+
+/**
+ * Admin đổi món trên một dòng của đơn (admin_swap_order_item, migration 016). Tiền đơn giữ nguyên;
+ * `adminId` lấy từ JWT đã verify, không bao giờ từ body.
+ */
+export async function adminSwapOrderItem(
+  db: AdminDb,
+  adminId: string,
+  orderId: string,
+  body: AdminSwapBody,
+): Promise<OrderRow> {
+  // Món thay: đúng một trong hai (schema đã kiểm tra); tham số không gửi thì database coi là null.
+  const target =
+    body.toMenuItemId === undefined
+      ? { p_to_dish_id: body.toDishId }
+      : { p_to_menu_item_id: body.toMenuItemId };
+  const { data, error } = await db.rpc('admin_swap_order_item', {
+    p_admin_id: adminId,
+    p_order_id: orderId,
+    p_order_item_id: body.orderItemId,
+    p_qty: body.qty,
+    ...target,
+    p_note: body.note ?? '',
+  });
+  if (error) throwRpcFailure('admin_swap_order_item', error);
   return data as OrderRow;
 }
 

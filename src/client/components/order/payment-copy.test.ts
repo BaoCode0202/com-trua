@@ -15,8 +15,24 @@ const CLOSES_AT = '2026-11-30T03:00:00Z'; // 10:00 giờ VN
 const EXPIRES_AT = '2026-11-30T01:51:00Z'; // 08:51 giờ VN
 const NOW = new Date('2026-11-30T01:40:00Z'); // 08:40 giờ VN
 const LINES = [
-  { menuItemId: 1, dishName: 'Thịt rang cháy cạnh', qty: 1, unitPrice: 40000 },
-  { menuItemId: 2, dishName: 'Gà rang gừng', qty: 2, unitPrice: 42000 },
+  {
+    id: 1,
+    menuItemId: 1,
+    dishName: 'Thịt rang cháy cạnh',
+    qty: 1,
+    unitPrice: 40000,
+    swappedFrom: null,
+    swapNote: null,
+  },
+  {
+    id: 2,
+    menuItemId: 2,
+    dishName: 'Gà rang gừng',
+    qty: 2,
+    unitPrice: 42000,
+    swappedFrom: null,
+    swapNote: null,
+  },
 ];
 
 describe('orderHeadline and linesSummary', () => {
@@ -25,6 +41,9 @@ describe('orderHeadline and linesSummary', () => {
       'Đơn CMA7K2Q9 · 3 suất · 124.000đ',
     );
     expect(linesSummary(LINES)).toBe('Thịt rang cháy cạnh x1, Gà rang gừng x2');
+    expect(linesSummary([{ dishName: 'Gà rang gừng', qty: 2, swappedFrom: 'Cá kho riềng' }])).toBe(
+      'Gà rang gừng x2 (đổi từ Cá kho riềng)',
+    );
   });
 });
 

@@ -496,3 +496,98 @@ describe('admin operations need an admin', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /api/admin/orders/:id/swap', () => {
+  const PAID_ORDER = { ...ORDER_ROW, status: 'paid' };
+  const SWAP = { orderItemId: 41, qty: 2, toMenuItemId: 12, note: '  quán báo hết cá ' };
+
+  test('swaps the dish with the admin from the token, never from the body', async () => {
+    const { app, rpc } = buildApp({ rpc: () => ok(PAID_ORDER) });
+
+    const res = await post(app, `/api/admin/orders/${ORDER_ID}/swap`, {
+      body: { ...SWAP, adminId: LAN.id },
+    }).request;
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('admin_swap_order_item', {
+      p_admin_id: BARO.id,
+      p_order_id: ORDER_ID,
+      p_order_item_id: 41,
+      p_qty: 2,
+      p_to_menu_item_id: 12,
+      p_note: 'quán báo hết cá',
+    });
+  });
+
+  test('swaps to a dish from the catalog without a note', async () => {
+    const { app, rpc } = buildApp({ rpc: () => ok(PAID_ORDER) });
+
+    const res = await post(app, `/api/admin/orders/${ORDER_ID}/swap`, {
+      body: { orderItemId: 41, qty: 1, toDishId: 3 },
+    }).request;
+
+    expect(res.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('admin_swap_order_item', {
+      p_admin_id: BARO.id,
+      p_order_id: ORDER_ID,
+      p_order_item_id: 41,
+      p_qty: 1,
+      p_to_dish_id: 3,
+      p_note: '',
+    });
+  });
+
+  test.each([
+    ['ORDER_ITEM_NOT_FOUND', 404],
+    ['SWAP_TARGET_NOT_FOUND', 404],
+    ['ORDER_NOT_FOUND', 404],
+    ['ORDER_NOT_SWAPPABLE', 409],
+    ['SWAP_SAME_DISH', 409],
+    ['INVALID_QTY', 409],
+    ['MENU_ALREADY_DELIVERED', 409],
+  ])('answers %s with %i', async (code, status) => {
+    const { app } = buildApp({ rpc: () => fail(code) });
+
+    const res = await post(app, `/api/admin/orders/${ORDER_ID}/swap`, { body: SWAP }).request;
+
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error: { code } });
+  });
+
+  test.each([
+    ['an order id that is not a uuid', '/api/admin/orders/abc/swap', SWAP],
+    ['no replacement dish', `/api/admin/orders/${ORDER_ID}/swap`, { orderItemId: 41, qty: 1 }],
+    [
+      'two replacement dishes',
+      `/api/admin/orders/${ORDER_ID}/swap`,
+      { orderItemId: 41, qty: 1, toMenuItemId: 12, toDishId: 3 },
+    ],
+    ['zero portions', `/api/admin/orders/${ORDER_ID}/swap`, { ...SWAP, qty: 0 }],
+    ['too many portions', `/api/admin/orders/${ORDER_ID}/swap`, { ...SWAP, qty: 51 }],
+    ['a missing line id', `/api/admin/orders/${ORDER_ID}/swap`, { qty: 1, toMenuItemId: 12 }],
+    [
+      'a note over 200 characters',
+      `/api/admin/orders/${ORDER_ID}/swap`,
+      { ...SWAP, note: 'x'.repeat(201) },
+    ],
+  ])('rejects %s before touching the database', async (_label, path, body) => {
+    const { app, rpc } = buildApp({ rpc: () => ok(PAID_ORDER) });
+
+    const res = await post(app, path, { body }).request;
+
+    expect(res.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  test('is admin only', async () => {
+    const { app, rpc } = buildApp({ rpc: () => ok(PAID_ORDER) });
+
+    const res = await post(app, `/api/admin/orders/${ORDER_ID}/swap`, {
+      token: 'lan-token',
+      body: SWAP,
+    }).request;
+
+    expect(res.status).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});

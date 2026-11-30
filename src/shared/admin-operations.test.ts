@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
   adminCancelBodySchema,
+  adminSwapBodySchema,
   assignTransactionBodySchema,
   manualRefundBodySchema,
+  MAX_SWAP_QTY,
 } from './admin-operations';
 
 describe('assignTransactionBodySchema', () => {
@@ -45,5 +47,31 @@ describe('manualRefundBodySchema', () => {
     expect(
       manualRefundBodySchema.safeParse({ bankBin: 'MB', accountNo: '1', accountName: '' }).success,
     ).toBe(false);
+  });
+});
+
+describe('adminSwapBodySchema', () => {
+  test('accepts exactly one replacement and trims the note', () => {
+    expect(
+      adminSwapBodySchema.parse({ orderItemId: 41, qty: 2, toMenuItemId: 12, note: ' hết cá ' }),
+    ).toEqual({ orderItemId: 41, qty: 2, toMenuItemId: 12, note: 'hết cá' });
+    expect(adminSwapBodySchema.parse({ orderItemId: 41, qty: 1, toDishId: 3 })).toEqual({
+      orderItemId: 41,
+      qty: 1,
+      toDishId: 3,
+    });
+  });
+
+  test.each([
+    ['no replacement', { orderItemId: 41, qty: 1 }],
+    ['both replacements', { orderItemId: 41, qty: 1, toMenuItemId: 12, toDishId: 3 }],
+    ['a fractional quantity', { orderItemId: 41, qty: 1.5, toMenuItemId: 12 }],
+    [
+      'more portions than any order can hold',
+      { orderItemId: 41, qty: MAX_SWAP_QTY + 1, toMenuItemId: 12 },
+    ],
+    ['a negative line id', { orderItemId: -1, qty: 1, toMenuItemId: 12 }],
+  ])('rejects %s', (_label, body) => {
+    expect(adminSwapBodySchema.safeParse(body).success).toBe(false);
   });
 });

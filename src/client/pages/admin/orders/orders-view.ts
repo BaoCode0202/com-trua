@@ -74,11 +74,6 @@ export function tabLabel(tab: OrdersTab, counts: BacklogCounts): string {
   return count === undefined ? TAB_LABELS[tab] : `${TAB_LABELS[tab]} (${count})`;
 }
 
-/** "Thịt rang cháy cạnh ×1, Gà rang gừng ×2". */
-export function linesText(lines: readonly Pick<BoardLine, 'dishName' | 'qty'>[]): string {
-  return lines.map((line) => `${line.dishName} ×${line.qty}`).join(', ');
-}
-
 /** "09:47 · 30/11" (giờ VN). */
 export function formatVnDateTime(iso: string): string {
   return `${formatVnClock(iso)} · ${formatVnShortDate(vnDateOf(new Date(iso)))}`;

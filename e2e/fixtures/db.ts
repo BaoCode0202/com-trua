@@ -56,13 +56,19 @@ export interface MenuItemRow {
   taken: number;
   is_available: boolean;
   sort: number;
+  /** Món thêm vào thực đơn chỉ để đổi món (migration 016); không có = false. */
+  added_by_swap?: boolean;
 }
 
+/** Một dòng order_items (từ migration 016 có id riêng và thông tin đổi món). */
 export interface OrderLineRow {
+  id: number;
   menu_item_id: number;
   dish_name: string;
   qty: number;
   unit_price: number;
+  swapped_from: string | null;
+  swap_note: string | null;
 }
 
 export interface OrderRow {
@@ -80,6 +86,8 @@ export interface OrderRow {
   lines: OrderLineRow[];
   /** Giao dịch đã trả cho đơn (id SePay; âm là giả lập). */
   sepay_ids: number[];
+  /** Lần cuối admin đổi món (Realtime báo người đặt qua cột này). */
+  items_changed_at: string | null;
 }
 
 export interface RefundRow {
@@ -138,6 +146,8 @@ export interface FakeDb {
   refunds: RefundRow[];
   bankTransactions: BankTransactionRow[];
   suspects: SuspectRow[];
+  /** id kế tiếp cho order_items (cột identity). */
+  nextLineId: number;
 }
 
 export const USER_ID = '11111111-2222-3333-4444-555555555555';
@@ -226,6 +236,7 @@ export function createDb(): FakeDb {
     refunds: [],
     bankTransactions: [],
     suspects: [],
+    nextLineId: 1,
   };
 }
 
@@ -242,10 +253,15 @@ export function profileOf(db: FakeDb, userId: string | null): ProfileRow | null 
 export function orderLineFor(db: FakeDb, menuItemId: number, qty: number): OrderLineRow {
   const item = db.menuItems.find((candidate) => candidate.id === menuItemId);
   if (!item) throw new Error(`Không có món ${menuItemId} trong menu`);
+  const id = db.nextLineId;
+  db.nextLineId += 1;
   return {
+    id,
     menu_item_id: menuItemId,
     dish_name: dishOf(db, item.dish_id).name,
     qty,
     unit_price: item.price,
+    swapped_from: null,
+    swap_note: null,
   };
 }

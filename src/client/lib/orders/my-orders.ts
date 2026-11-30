@@ -1,5 +1,6 @@
 import { addDays, formatVnShortDate, vnDateOf } from '@shared/time';
 import type { OrderStatus } from '@shared/order-api';
+import type { OrderLine } from './order-line';
 
 // Logic thuần của trang "Đơn của tôi" (PLAN mục 15.5, mockup DonCuaToi), tách khỏi React để test.
 
@@ -12,13 +13,8 @@ export interface MyOrderRefund {
   doneAt: string | null;
 }
 
-export interface MyOrderLine {
-  /** Id món trong menu (để "Đặt lại mâm này"). */
-  menuItemId: number;
-  dishName: string;
-  qty: number;
-  unitPrice: number;
-}
+/** Dòng món của đơn (có id riêng và thông tin đổi món, Phase 11). */
+export type MyOrderLine = OrderLine;
 
 export interface MyOrder {
   id: string;

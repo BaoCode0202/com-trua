@@ -21,6 +21,8 @@ export interface AdminMenuItem {
   sort: number;
   /** Đã từng có người đặt: chỉ tắt được, không bỏ khỏi menu (PLAN mục 15.6). */
   hasOrders: boolean;
+  /** Món thêm vào chỉ để admin đổi món (migration 016): không bán, không chép sang ngày khác. */
+  isSwapOnly: boolean;
 }
 
 /** Một món trong thư viện món. */
@@ -70,6 +72,7 @@ export interface MenuItemRow {
   taken: number;
   is_available: boolean;
   sort: number;
+  added_by_swap: boolean;
   dishes: { name: string; tag: string | null } | null;
 }
 
@@ -88,6 +91,7 @@ export function toAdminMenuItem(
     isAvailable: row.is_available,
     sort: row.sort,
     hasOrders: orderedItemIds.has(row.id),
+    isSwapOnly: row.added_by_swap,
   };
 }
 
@@ -110,12 +114,14 @@ export interface MenuItemInsert {
 
 /** Phần của một dòng món cần để biết có chép được không. */
 export interface CopyableRow {
+  /** Món chỉ để đổi món (migration 016): không chép. */
+  added_by_swap: boolean;
   dishes: { is_archived: boolean } | null;
 }
 
-/** Chép được khi món còn trong thư viện (chưa lưu trữ). */
+/** Chép được khi món còn trong thư viện (chưa lưu trữ) và không phải món chỉ để đổi món. */
 function isCopyable(row: CopyableRow): boolean {
-  return row.dishes !== null && !row.dishes.is_archived;
+  return row.dishes !== null && !row.dishes.is_archived && !row.added_by_swap;
 }
 
 /** Số món của một menu chép được sang ngày khác (nút "Copy menu hôm trước"). */

@@ -20,8 +20,24 @@ import {
 const NOW = new Date('2026-11-30T02:40:00Z');
 const ACCOUNT = { bankBin: '970436', accountNo: '0123456789', accountName: 'NGUYEN VAN TRUNG' };
 const LINES = [
-  { menuItemId: 1, dishName: 'Thịt rang cháy cạnh', qty: 1, unitPrice: 40000 },
-  { menuItemId: 2, dishName: 'Gà rang gừng', qty: 2, unitPrice: 42000 },
+  {
+    id: 1,
+    menuItemId: 1,
+    dishName: 'Thịt rang cháy cạnh',
+    qty: 1,
+    unitPrice: 40000,
+    swappedFrom: null,
+    swapNote: null,
+  },
+  {
+    id: 2,
+    menuItemId: 2,
+    dishName: 'Gà rang gừng',
+    qty: 2,
+    unitPrice: 42000,
+    swappedFrom: null,
+    swapNote: null,
+  },
 ];
 
 function order(overrides: Partial<MyOrder> = {}): MyOrder {

@@ -3,6 +3,7 @@ import { vnDateOf } from '@shared/time';
 import type { OrderStatus } from '@shared/order-api';
 import type { RefundAccount } from '@shared/refund-account';
 import { isRealPaid, type RefundReason } from '@shared/shop-summary';
+import type { OrderLine } from '@client/lib/orders/order-line';
 import { vietQrUrl } from '@client/lib/payments/vietqr';
 
 // Logic thuần của trang admin vận hành `/admin/orders` (PLAN mục 15.7, mockup AdminDonHang).
@@ -27,12 +28,8 @@ export interface BoardMenu {
   deliveredAt: string | null;
 }
 
-export interface BoardLine {
-  menuItemId: number;
-  dishName: string;
-  qty: number;
-  unitPrice: number;
-}
+/** Dòng món của đơn (có id riêng và thông tin đổi món, Phase 11). */
+export type BoardLine = OrderLine;
 
 export interface BoardOrder {
   id: string;

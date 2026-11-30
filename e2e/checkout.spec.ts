@@ -80,5 +80,7 @@ test('hết hạn thì có dấu HẾT HẠN và nút đặt lại', async ({ pa
   await reorder.click();
   await expect(page).toHaveURL(/\/orders\/[^/]+\/pay$/);
   await expect(page).not.toHaveURL(`/orders/${order.id}/pay`);
-  expect(backend.db.orders.at(-1)?.lines).toEqual(order.lines);
+  const portions = (lines: typeof order.lines) =>
+    lines.map((line) => [line.menu_item_id, line.qty]);
+  expect(portions(backend.db.orders.at(-1)?.lines ?? [])).toEqual(portions(order.lines));
 });

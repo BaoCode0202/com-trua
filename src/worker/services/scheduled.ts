@@ -6,11 +6,15 @@ import {
   type CronContext,
 } from './cron-jobs';
 import { createCronRepository, type CronRepository } from './cron-repository';
+import type { FetchLike } from '../lib/google-sheets';
 import { isReconcileTick, reconcileSepay, type FetchTransactions } from './reconcile';
+import { isSheetsBackupTick, runSheetsBackup } from './sheets-backup';
+import { createSheetsRepository, type SheetsRepository } from './sheets-repository';
 import { adminDb, type GetAdminDb } from './supabase';
 
 // Cron `*/5` (PLAN mục 12). Thứ tự: cho đơn quá hạn hết hạn → chốt mâm → báo chốt mâm (Discord)
-// → nhắc sắp chốt → báo dòng hoàn mới → đối soát SePay (phút chia hết cho 15). Mỗi bước chạy riêng: một bước
+// → nhắc sắp chốt → báo dòng hoàn mới → đối soát SePay (phút chia hết cho 15) → sao lưu Google Sheet
+// (giờ 2:00 sáng giờ VN, ghi tới hết hôm qua, Phase 12). Mỗi bước chạy riêng: một bước
 // lỗi không chặn các bước sau, nhưng cả lượt vẫn báo thất bại để thấy trong log của Worker.
 
 interface CronStep {
@@ -23,6 +27,9 @@ export interface ScheduledDeps {
   repo?: CronRepository;
   getDb?: GetAdminDb;
   fetchTransactions?: FetchTransactions;
+  sheetsRepo?: SheetsRepository;
+  /** fetch gọi Google (token, Sheets API). */
+  fetchGoogle?: FetchLike;
 }
 
 function stepsFor(now: Date, deps: ScheduledDeps): CronStep[] {
@@ -37,6 +44,18 @@ function stepsFor(now: Date, deps: ScheduledDeps): CronStep[] {
     steps.push({
       name: 'đối soát SePay',
       run: (ctx) => reconcileSepay(ctx, deps.fetchTransactions),
+    });
+  }
+  if (isSheetsBackupTick(now)) {
+    steps.push({
+      name: 'sao lưu Google Sheet',
+      run: ({ env }) =>
+        runSheetsBackup({
+          repo: deps.sheetsRepo ?? createSheetsRepository((deps.getDb ?? adminDb)(env)),
+          env,
+          now,
+          fetchImpl: deps.fetchGoogle,
+        }),
     });
   }
   return steps;

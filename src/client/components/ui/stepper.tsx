@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { stepQuantity } from '@client/lib/quantity';
 import { cn } from '@client/lib/utils';
 import { Icon } from './icon';
@@ -26,6 +27,25 @@ export function Stepper({
   max = DEFAULT_MAX,
   className,
 }: StepperProps) {
+  const minusRef = useRef<HTMLButtonElement>(null);
+  const plusRef = useRef<HTMLButtonElement>(null);
+  const focusAfterRender = useRef<HTMLButtonElement | null>(null);
+
+  // Chạm ngưỡng thì nút vừa bấm bị khoá: chuyển focus sang nút kia để người dùng bàn phím không
+  // bị rơi focus về đầu trang. Đợi vẽ lại vì nút kia có thể đang khoá (VD đang ở mức tối đa).
+  useLayoutEffect(() => {
+    const target = focusAfterRender.current;
+    focusAfterRender.current = null;
+    if (target && !target.disabled) target.focus();
+  });
+
+  function step(delta: 1 | -1): void {
+    const next = stepQuantity(value, delta, min, max);
+    onChange(next);
+    if (delta < 0 && next <= min) focusAfterRender.current = plusRef.current;
+    if (delta > 0 && next >= max) focusAfterRender.current = minusRef.current;
+  }
+
   return (
     <div
       role="group"
@@ -36,10 +56,11 @@ export function Stepper({
       )}
     >
       <button
+        ref={minusRef}
         type="button"
         aria-label={`Bớt một suất ${itemName}`}
         disabled={value <= min}
-        onClick={() => onChange(stepQuantity(value, -1, min, max))}
+        onClick={() => step(-1)}
         className={cn(STEP_BUTTON_CLASS, 'bg-paper-deep text-ink')}
       >
         <Icon name="minus" strokeWidth={2.6} className="size-[18px]" />
@@ -51,10 +72,11 @@ export function Stepper({
         {value}
       </output>
       <button
+        ref={plusRef}
         type="button"
         aria-label={`Thêm một suất ${itemName}`}
         disabled={value >= max}
-        onClick={() => onChange(stepQuantity(value, 1, min, max))}
+        onClick={() => step(1)}
         className={cn(STEP_BUTTON_CLASS, 'bg-son text-paper-raised')}
       >
         <Icon name="plus" strokeWidth={2.6} className="size-[18px]" />

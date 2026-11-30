@@ -38,6 +38,11 @@ export const ERROR_CODES = {
   NOTE_REQUIRED: 'NOTE_REQUIRED',
   SUSPECT_NOT_FOUND: 'SUSPECT_NOT_FOUND',
   SUSPECT_RESOLVED: 'SUSPECT_RESOLVED',
+  // Admin đổi món trên đơn (migration 016).
+  ORDER_ITEM_NOT_FOUND: 'ORDER_ITEM_NOT_FOUND',
+  ORDER_NOT_SWAPPABLE: 'ORDER_NOT_SWAPPABLE',
+  SWAP_TARGET_NOT_FOUND: 'SWAP_TARGET_NOT_FOUND',
+  SWAP_SAME_DISH: 'SWAP_SAME_DISH',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -68,6 +73,10 @@ const RPC_ERROR_CODES: ReadonlySet<string> = new Set<ErrorCode>([
   ERROR_CODES.NOTE_REQUIRED,
   ERROR_CODES.SUSPECT_NOT_FOUND,
   ERROR_CODES.SUSPECT_RESOLVED,
+  ERROR_CODES.ORDER_ITEM_NOT_FOUND,
+  ERROR_CODES.ORDER_NOT_SWAPPABLE,
+  ERROR_CODES.SWAP_TARGET_NOT_FOUND,
+  ERROR_CODES.SWAP_SAME_DISH,
 ]);
 
 const SOLD_OUT_MESSAGE = /^SOLD_OUT:([1-9]\d{0,15})$/;
@@ -148,6 +157,12 @@ const MESSAGES: Readonly<Partial<Record<string, string>>> = {
     'Không còn thấy giao dịch nghi trùng này, bạn tải lại trang nhé.',
   [ERROR_CODES.SUSPECT_RESOLVED]:
     'Giao dịch nghi trùng này đã được xử lý rồi. Bạn tải lại trang nhé.',
+  [ERROR_CODES.ORDER_ITEM_NOT_FOUND]:
+    'Món này không còn trong đơn nữa, có thể vừa được đổi. Bạn tải lại trang nhé.',
+  [ERROR_CODES.ORDER_NOT_SWAPPABLE]: 'Đơn đã hủy hoặc hết hạn nên không đổi món được nữa.',
+  [ERROR_CODES.SWAP_TARGET_NOT_FOUND]:
+    'Không tìm thấy món thay này (có thể vừa bị lưu trữ). Bạn chọn món khác nhé.',
+  [ERROR_CODES.SWAP_SAME_DISH]: 'Món thay đang trùng với món cũ, bạn chọn món khác nhé.',
 };
 
 /** Câu tiếng Việt cho một mã lỗi; mã lạ thì trả câu chung. */

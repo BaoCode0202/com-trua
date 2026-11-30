@@ -19,11 +19,16 @@ export function orderHeadline(order: OrderTotals): string {
   return `Đơn ${order.code} · ${portionTotal(order.lines)} suất · ${formatVnd(order.total)}`;
 }
 
-/** "Thịt rang cháy cạnh x1, Gà rang gừng x2". */
+/** "Thịt rang cháy cạnh x1, Gà rang gừng x2 (đổi từ Cá kho riềng)". */
 export function linesSummary(
-  lines: readonly Pick<OrderView['lines'][number], 'dishName' | 'qty'>[],
+  lines: readonly Pick<OrderView['lines'][number], 'dishName' | 'qty' | 'swappedFrom'>[],
 ): string {
-  return lines.map((line) => `${line.dishName} x${line.qty}`).join(', ');
+  return lines
+    .map((line) => {
+      const swapped = line.swappedFrom ? ` (đổi từ ${line.swappedFrom})` : '';
+      return `${line.dishName} x${line.qty}${swapped}`;
+    })
+    .join(', ');
 }
 
 /** Thẻ vàng và toast khi chuyển thiếu: "Mới nhận 100.000đ, còn thiếu 24.000đ". */
