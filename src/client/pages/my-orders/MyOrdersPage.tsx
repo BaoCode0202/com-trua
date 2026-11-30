@@ -138,6 +138,7 @@ export function MyOrdersPage() {
           <RefundAccountPanel
             query={accountQuery}
             pendingRefundAmount={pendingRefundTotal(orders)}
+            isLayoutReady={!ordersQuery.isPending}
           />
           {ordersQuery.isSuccess && <MonthCard orders={orders} now={now} givenName={givenName} />}
         </aside>

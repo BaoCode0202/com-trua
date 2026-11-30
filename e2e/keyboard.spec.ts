@@ -96,6 +96,28 @@ test.describe('người đặt', () => {
     await expectKeyboardReachable(page);
   });
 
+  test('menu tài khoản: mọi mục tới được bằng mũi tên, có viền focus', async ({ page }) => {
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Tài khoản của Trung Nguyễn' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    const names = await menu.getByRole('menuitem').allInnerTexts();
+    // Enter chọn sẵn mục đầu, mũi tên xuống đi tiếp các mục sau.
+    await expect(menu.getByRole('menuitem', { name: names[0] })).toBeFocused();
+    const stops: TabStop[] = [];
+    for (let step = 0; step < names.length; step += 1) {
+      if (step > 0) await page.keyboard.press('ArrowDown');
+      const stop = await currentStop(page);
+      if (stop) stops.push(stop);
+    }
+    expect(stops.map((stop) => stop.label)).toEqual(names);
+    expect(stops.filter((stop) => !stop.hasVisibleFocus).map((stop) => stop.label)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  });
+
   test('đơn của tôi đi hết bằng bàn phím', async ({ page, backend }) => {
     const order = seedOrder(backend.db);
     receivePayment(backend.db, order.id, order.total, 92010);

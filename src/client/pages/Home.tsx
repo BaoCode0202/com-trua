@@ -7,7 +7,6 @@ import { SoldOutDialog } from '@client/components/home/SoldOutDialog';
 import { useHomePage, type HomePageModel } from '@client/components/home/useHomePage';
 import { PageShell } from '@client/components/layout/PageShell';
 import { useAccountName } from '@client/hooks/useAccountName';
-import { useProfile } from '@client/hooks/useProfile';
 import { useSession } from '@client/hooks/useSession';
 import { getGivenName } from '@client/lib/person-name';
 
@@ -47,8 +46,7 @@ function CheckoutDialogs({ checkout, cart }: Pick<HomePageModel, 'checkout' | 'c
  * được; bấm "Đặt cơm thôi!" khi chưa đăng nhập thì mở hộp đăng nhập, đăng nhập xong tự đặt.
  */
 export function HomePage() {
-  const { status, session } = useSession();
-  const profile = useProfile(session?.user.id);
+  const { status } = useSession();
   const accountName = useAccountName();
   const model = useHomePage();
   const { phase, menu, settings, items, isDesktop } = model;
@@ -68,8 +66,6 @@ export function HomePage() {
           settings={settings}
           itemCount={items.length}
           now={model.now}
-          isSignedIn={isSignedIn}
-          isAdmin={isSignedIn && profile.data?.role === 'admin'}
         />
         <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-start gap-9 px-4 pt-4 pb-6 sm:px-6 sm:pt-11 lg:pb-[72px]">
           <MenuSection

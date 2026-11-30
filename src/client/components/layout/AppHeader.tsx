@@ -7,29 +7,8 @@ import { useOpenLoginDialog } from '@client/hooks/useOpenLoginDialog';
 import { useSession } from '@client/hooks/useSession';
 import { HOME_PATH } from '@client/lib/login-intent';
 import { MY_ORDERS_PATH } from '@client/lib/orders/order-paths';
-import { getInitials } from '@client/lib/person-name';
 import { cn } from '@client/lib/utils';
-
-interface AccountBadgeProps {
-  name: string;
-}
-
-/** Ô tài khoản: mobile chỉ là vòng tròn chữ viết tắt, từ `sm` thêm tên bên cạnh (NinhBinh). */
-function AccountBadge({ name }: AccountBadgeProps) {
-  return (
-    <span className="flex size-11 flex-none items-center justify-center rounded-full border-2 border-ink bg-nui shadow-sm sm:h-[46px] sm:w-auto sm:gap-2.5 sm:bg-paper-raised sm:pr-4 sm:pl-1">
-      <span
-        aria-hidden="true"
-        className="flex items-center justify-center text-[13px] font-extrabold text-paper-raised sm:size-9 sm:rounded-full sm:bg-nui"
-      >
-        {getInitials(name)}
-      </span>
-      <span className="sr-only max-w-[180px] truncate text-[15px] font-bold text-ink sm:not-sr-only">
-        {name}
-      </span>
-    </span>
-  );
-}
+import { AccountMenuButton } from './AccountMenuButton';
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
   return cn(
@@ -89,7 +68,7 @@ export function AppHeader() {
               >
                 <Icon name="receipt" className="size-[22px]" />
               </NavLink>
-              <AccountBadge name={accountName} />
+              <AccountMenuButton name={accountName} />
             </>
           )}
           {status === 'signed-out' && (

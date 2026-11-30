@@ -3,6 +3,8 @@
 
 export const MY_ORDERS_TITLE_ID = 'my-orders-title';
 export const REFUND_PANEL_TITLE_ID = 'refund-account-title';
+/** Neo của thẻ "Tài khoản nhận hoàn": `/my-orders#tai-khoan-nhan-hoan` (menu tài khoản trỏ tới). */
+export const REFUND_ACCOUNT_ANCHOR = 'tai-khoan-nhan-hoan';
 
 /** Mã đơn trên thẻ đơn (thẻ <h3>). */
 export function orderTitleId(orderId: string): string {

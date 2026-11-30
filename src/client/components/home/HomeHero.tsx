@@ -1,8 +1,5 @@
-import { Link } from 'react-router';
 import { SongNuoc } from '@client/components/brand/SongNuoc';
 import { TranhTrangAn } from '@client/components/brand/TranhTrangAn';
-import { SignOutButton } from '@client/components/SignOutButton';
-import { buttonVariants } from '@client/components/ui/button-variants';
 import { Chip } from '@client/components/ui/chip';
 import { Icon } from '@client/components/ui/icon';
 import type { HomePhase, PublicMenu, PublicSettings } from '@client/lib/menu/home-menu';
@@ -19,8 +16,6 @@ interface HomeHeroProps {
   settings: PublicSettings | null;
   itemCount: number;
   now: Date;
-  isSignedIn: boolean;
-  isAdmin: boolean;
 }
 
 function introInput(props: HomeHeroProps): HeroIntroInput | null {
@@ -68,7 +63,7 @@ function HeroChips({ cutoffClock }: { cutoffClock: string }) {
 
 /** Lời chào, tiêu đề, dấu triện đếm ngược và tranh Tràng An (NinhBinh, NinhBinhMobile). */
 export function HomeHero(props: HomeHeroProps) {
-  const { greetingName, phase, menu, now, isSignedIn, isAdmin } = props;
+  const { greetingName, phase, menu, now } = props;
   const intro = introInput(props);
 
   return (
@@ -102,16 +97,6 @@ export function HomeHero(props: HomeHeroProps) {
             )}
             {phase === 'open' && menu && <HeroChips cutoffClock={formatVnClock(menu.closesAt)} />}
           </div>
-          {isSignedIn && (
-            <div className="flex flex-wrap items-start gap-3.5 pt-2">
-              {isAdmin && (
-                <Link to="/admin" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                  Vào trang admin
-                </Link>
-              )}
-              <SignOutButton />
-            </div>
-          )}
         </div>
         <TranhTrangAn className="hidden max-w-[540px] flex-[1_1_420px] sm:block" />
       </div>

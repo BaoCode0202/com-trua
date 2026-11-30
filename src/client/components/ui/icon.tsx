@@ -33,6 +33,9 @@ const ICON_PATHS = {
   // Đơn của tôi (DonCuaToi): ngân hàng ở "Tài khoản nhận hoàn". Phiếu đơn lấy từ mục "Đơn hàng"
   // của AdminDonHang, dùng cả ở header mobile.
   bank: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
+  // Menu tài khoản: quyền riêng tư (khiên), đăng xuất (cửa và mũi tên ra).
+  shield: 'M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6Z',
+  signOut: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   receipt:
     'M5 2v20l2.3-1.5L9.7 22l2.3-1.5 2.3 1.5 2.4-1.5L19 22V2l-2.3 1.5L14.3 2 12 3.5 9.7 2 7.3 3.5Z',
 } as const;
