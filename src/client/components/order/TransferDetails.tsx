@@ -62,12 +62,13 @@ function DetailRow({ label, value, copy }: DetailRowProps) {
 
 interface TransferDetailsProps {
   account: PaymentAccount;
-  code: string;
+  /** Nội dung chuyển khoản (VietinBank: "SEVQR <mã đơn>", transfer-content.ts). */
+  content: string;
   due: number;
 }
 
 /** "Hoặc chuyển khoản tay" (ThanhToan): phòng khi ảnh QR không tải được hoặc không quét được. */
-export function TransferDetails({ account, code, due }: TransferDetailsProps) {
+export function TransferDetails({ account, content, due }: TransferDetailsProps) {
   return (
     <section
       aria-labelledby="bank-title"
@@ -100,10 +101,10 @@ export function TransferDetails({ account, code, due }: TransferDetailsProps) {
           <span className="flex min-w-0 flex-col leading-tight sm:flex-row sm:items-center sm:gap-3">
             <span className="text-[12.5px] text-lua-ink sm:text-sm">Nội dung chuyển khoản</span>
             <span className="font-display text-[21px] font-extrabold tracking-[0.06em] sm:text-[26px]">
-              {code}
+              {content}
             </span>
           </span>
-          <CopyButton what="nội dung chuyển khoản" value={code} className="bg-paper-raised" />
+          <CopyButton what="nội dung chuyển khoản" value={content} className="bg-paper-raised" />
         </div>
         <span className="font-hand text-[19px] leading-tight text-lua-ink">
           Giữ nguyên nội dung này nhé, gõ sai là hệ thống không nhận ra đâu!

@@ -68,13 +68,15 @@ interface PayLayoutProps {
 
 function PayLayout({ model, order, phase }: PayLayoutProps) {
   const { now, due, account, qrUrl } = model;
+  // Nội dung cần giữ nguyên khi chuyển (VietinBank có thêm SEVQR phía trước); chưa có thì mã đơn.
+  const content = model.transferContent ?? order.code;
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const canCancel = canCancelOrder(order, phase, now);
   const status = {
     phase,
-    code: order.code,
+    code: content,
     paidAmount: order.paidAmount,
     due,
     canReorder: canReorder(order, phase, now),
@@ -84,7 +86,7 @@ function PayLayout({ model, order, phase }: PayLayoutProps) {
   let qrColumn: ReactNode = null;
   if (phase !== 'cancelled') {
     qrColumn = qrUrl ? (
-      <QrCard order={order} phase={phase} now={now} qrUrl={qrUrl} due={due} />
+      <QrCard order={order} phase={phase} now={now} qrUrl={qrUrl} due={due} content={content} />
     ) : (
       <SettingsProblem model={model} />
     );
@@ -114,7 +116,7 @@ function PayLayout({ model, order, phase }: PayLayoutProps) {
           <div className="flex min-w-0 flex-[999_1_440px] flex-col gap-3.5 sm:gap-[22px]">
             <PaymentStatusCard {...status} />
             {account && isAwaitingPayment(phase) && (
-              <TransferDetails account={account} code={order.code} due={due} />
+              <TransferDetails account={account} content={content} due={due} />
             )}
             {isAwaitingPayment(phase) && <PaySteps />}
             <OrderSummary

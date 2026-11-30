@@ -8,6 +8,7 @@ import { orderSuccessPath } from '@client/lib/orders/order-paths';
 import type { OrderView } from '@client/lib/orders/orders-repository';
 import type { PaymentAccount } from '@client/lib/payments/payment-account';
 import { amountDue, paymentPhase, type PaymentPhase } from '@client/lib/payments/payment-view';
+import { transferContent } from '@client/lib/payments/transfer-content';
 import { vietQrUrl } from '@client/lib/payments/vietqr';
 import { dismissToast, showToast } from '@client/lib/toast';
 import { underpaidTitle } from './payment-copy';
@@ -27,6 +28,8 @@ export interface PayPageModel {
   account: PaymentAccount | null;
   /** Ảnh VietQR với số còn phải chuyển; null khi chưa có đơn hoặc chưa có tài khoản nhận tiền. */
   qrUrl: string | null;
+  /** Nội dung chuyển khoản cần giữ nguyên; null khi chưa có đơn hoặc chưa có tài khoản nhận tiền. */
+  transferContent: string | null;
   reorder: () => void;
 }
 
@@ -74,14 +77,16 @@ export function usePayPage(orderId: string): PayPageModel {
     void navigate(orderSuccessPath(orderId), { replace: true });
   }, [navigate, orderId, phase]);
 
+  // VietinBank cần thêm từ khoá SEVQR phía trước để SePay nhận được giao dịch (transfer-content.ts).
+  const content = order && account ? transferContent(order.code, account.bankBin) : null;
   const qrUrl =
-    order && account
+    order && account && content
       ? vietQrUrl({
           bankBin: account.bankBin,
           accountNo: account.accountNo,
           accountName: account.accountName,
           amount: due,
-          content: order.code,
+          content,
           // Khung vuông trên trang chỉ cần mã QR; thông tin chuyển khoản đã có dạng chữ bên cạnh.
           template: 'qr_only',
         })
@@ -96,6 +101,8 @@ export function usePayPage(orderId: string): PayPageModel {
     due,
     account,
     qrUrl,
+    /** Nội dung chuyển khoản cần giữ nguyên; null khi chưa có đơn hoặc chưa cài tài khoản. */
+    transferContent: content,
     reorder: () => (order ? reorderOrder(order) : undefined),
   };
 }

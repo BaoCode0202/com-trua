@@ -21,6 +21,8 @@ interface QrCardProps {
   /** Ảnh VietQR với số còn phải chuyển; null khi quán chưa cài tài khoản nhận tiền. */
   qrUrl: string | null;
   due: number;
+  /** Nội dung chuyển khoản trong QR (VietinBank: "SEVQR <mã đơn>"). */
+  content: string;
 }
 
 const WIDE_QUERY = '(min-width: 640px)';
@@ -94,12 +96,12 @@ function TimerChip({ order, phase, now }: Pick<QrCardProps, 'order' | 'phase' | 
 }
 
 /** Thẻ "Mã QR thanh toán" (ThanhToan, ThanhToanMobile). */
-export function QrCard({ order, phase, now, qrUrl, due }: QrCardProps) {
+export function QrCard({ order, phase, now, qrUrl, due, content }: QrCardProps) {
   const { isSaving, save } = useSaveQr(qrUrl, order.code);
   // Mobile: nút chính màu son "Lưu ảnh QR"; desktop: nút viền "Tải ảnh QR" (hai mockup).
   const isWide = useMediaQuery(WIDE_QUERY);
   const isExpired = phase === 'expired';
-  const alt = `Mã QR chuyển khoản ${formatVnd(due)}, nội dung ${order.code}`;
+  const alt = `Mã QR chuyển khoản ${formatVnd(due)}, nội dung ${content}`;
 
   return (
     <section

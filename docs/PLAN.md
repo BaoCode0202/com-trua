@@ -408,6 +408,10 @@ Payload SePay có các trường: `id`, `gateway`, `transactionDate` (giờ VN, 
 - Tài khoản quán khớp khi `accountNumber` **hoặc** `subAccount` (tài khoản ảo VA) bằng `settings.bank_account_no`: ngân hàng nhận qua VA thì Cài đặt lưu số VA.
 - Migration `009_bank_code_matching.sql`: ứng viên là mã SePay tách được (cắt về đúng `CM` + 6 ký tự) và mọi chuỗi `CM` + 6 ký tự ở từng vị trí trong nội dung. Mã SePay khớp đơn có thật thì dùng; không thì nội dung khớp đúng một đơn mới dùng, khớp từ hai đơn trở lên thì `no_order` để admin gán tay.
 - Cấu hình SePay nên đặt: "Cấu trúc mã thanh toán" tiền tố `CM`, hậu tố **đúng 6** ký tự, loại "Số và chữ"; webhook sự kiện tiền vào, JSON, HMAC-SHA256, **không** bật "Chỉ gửi khi có mã thanh toán". Kiểm tra luật nội dung riêng của ngân hàng (VD VietinBank cá nhân cần `SEVQR`) khi cấu hình.
+- **VietinBank** (Baro dùng, 30/11/2026): tài khoản cá nhân và hộ kinh doanh chỉ đẩy giao dịch về SePay khi nội dung **bắt đầu bằng `SEVQR`** (docs.sepay.vn/ket-noi-vietinbank.html). Cách app xử lý:
+  - Khi Cài đặt chọn VietinBank (BIN 970415), nội dung chuyển khoản tự thành `SEVQR CMxxxxxx` ở QR, ở khung "chuyển khoản tay" và ở câu nhắc khi chuyển thiếu (`src/client/lib/payments/transfer-content.ts`).
+  - Mã đơn đứng sau vẫn được SePay tách ra và database nhận ra.
+  - VietinBank cá nhân nhận tiền vào tài khoản chính, không cần VA.
 
 ### 11.3 Trang thanh toán chờ tiền về
 
