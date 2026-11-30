@@ -953,12 +953,13 @@ Việc:
 
 - [x] Migration 016, SQL test mục 19 trong `10_scenarios.sql`: đổi một phần, gộp dòng, đổi về món gốc, món ngoài thực đơn, nới quota, các trường hợp bị chặn, hủy đơn đã đổi trả đủ suất, quyền gọi hàm.
 - [x] Worker route, schema zod dùng chung, mã lỗi, test.
-- [ ] Admin, tab Phát cơm:
+- [x] Admin, tab Phát cơm:
   - nút "Đổi món" và hộp đổi món;
   - nhãn "Đã đổi" trên dòng món.
-- [ ] Người đặt: dòng món ghi "đổi từ …" kèm lời nhắn, trong "Đơn của tôi" và trang đơn.
-- [ ] E2E và axe, typecheck, lint, test xanh, ảnh chụp cho Baro duyệt.
-- [ ] Đẩy migration 016 lên prod (hỏi Baro trước).
+  - Món chỉ để đổi món: không hiện ở trang chủ, không chép sang menu ngày sau, có nhãn trong trình sửa menu (review 30/11).
+- [x] Người đặt: dòng món ghi "đổi từ …" kèm lời nhắn, trong "Đơn của tôi" và trang đơn. "Đơn của tôi" tự cập nhật qua Realtime.
+- [x] E2E và axe, typecheck, lint, test xanh, ảnh chụp cho Baro duyệt (Baro duyệt 30/11).
+- [x] Đẩy migration 016 lên prod (30/11), rồi mới deploy code.
 
 ### Phase 12 — Tối ưu dung lượng và sao lưu ra Google Sheet
 
@@ -1006,7 +1007,8 @@ Việc:
 - [x] Migration 017, SQL test mục 20.
 - [x] Worker: client Google Sheets, bước sao lưu trong cron, test (token ký đúng, tab, RAW, không đánh dấu khi ghi lỗi, ghi bù, cảnh báo 400 MB).
 - [x] Trang Quyền riêng tư.
-- [ ] Đẩy migration 016 và 017 lên prod (hỏi Baro trước), đặt secret, xem đêm đầu tiên ghi đủ 4 tab.
+- [x] Đẩy migration 017 lên prod (30/11), deploy code.
+- [ ] Baro đặt secret `GOOGLE_SHEETS_SA_KEY`, `GOOGLE_SHEETS_ID`; sáng hôm sau xem Sheet có đủ 4 tab và các ngày từ 27/11 (ghi bù 7 ngày mỗi đêm).
 
 ---
 
