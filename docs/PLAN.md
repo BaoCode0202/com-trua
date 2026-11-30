@@ -766,6 +766,8 @@ Cách làm thật ở Phase 10 (`src/client/lib/devtools-guard.ts`), khác bản
 - Bỏ các cách phát hiện theo kích thước cửa sổ và theo thời gian (Size, Performance, Debugger) vì dễ báo nhầm.
 - `disable-devtool` (0.3.9) tải riêng lúc trình duyệt rảnh, không nằm trong bundle trang chủ.
 
+**Kiểm tra bảo mật database ngày 30/11/2026:** kết quả, việc phải làm trên dashboard, quy trình khi có người nghỉ việc và cách làm backup an toàn nằm ở `docs/SECURITY.md`. Phần sửa được bằng SQL là migration 015, có test `supabase/tests/20_security.sql`.
+
 ---
 
 ## 17. Lộ trình theo Phase
@@ -910,6 +912,45 @@ Lần thử này cũng cho biết id của SePay API có trùng id của webhook
   - Đăng nhập Google đang ở chế độ Testing, chỉ test user vào được. Baro chọn **Publish app** (30/11/2026); trang `/privacy` đã thêm cho Branding.
   - Còn phải làm: điền trang Branding trên Google Auth Platform, rồi bấm Publish app.
 - [ ] Mở cho cả nhóm.
+
+### Phase 11 — Quán báo hết món: đổi món cho người đặt
+
+Sau khi chốt và gửi quán, có món hết, admin phải đổi sang món khác. Hiện chỉ có cách hủy cả đơn rồi hoàn tiền.
+
+Baro chốt ngày 30/11/2026:
+
+- Admin đổi luôn rồi báo người đặt. Người đặt không phải xác nhận.
+- **Không tính chênh lệch giá.** Tiền đơn giữ nguyên, dòng món sau khi đổi giữ giá người đặt đã trả.
+- Món thay lấy từ thực đơn hôm nay, hoặc từ danh mục món.
+  - Món ngoài thực đơn được thêm vào thực đơn hôm nay ở dạng ẩn (người khác không đặt được), giá mặc định của món.
+- Giao diện: Claude làm theo design hiện có, gửi ảnh chụp để duyệt.
+
+Thiết kế (migration 016, sau 015 bảo mật):
+
+- **`order_items`:** có id riêng làm khoá chính. Một đơn có thể có hai dòng cùng món khác giá (VD Gà 42K đặt sẵn, cộng Gà giữ giá 45K của Cá đã hết). Thêm cột ghi món gốc trước khi đổi.
+- **`order_item_changes`:** nhật ký từng lần đổi hoặc bỏ món: đơn, từ món nào sang món nào, số suất, giá, ghi chú, admin, thời điểm. Người đặt đọc được của mình, admin đọc tất cả, chỉ ghi qua RPC.
+- **RPC đổi món** (một đơn, đổi được một phần số suất):
+  - đơn phải `paid` hoặc `pending_payment`, và cơm chưa giao;
+  - chuyển `taken` từ món cũ sang món mới, không chặn theo quota vì quán đã xác nhận;
+  - cập nhật `orders.items_changed_at` để Realtime báo người đặt.
+- **RPC báo hết món** (đổi hàng loạt): đổi một món sang món khác cho các đơn được chọn, và tắt `is_available` của món hết để không ai đặt thêm.
+- **RPC bỏ món** khi không có món thay:
+  - hoàn tiền phần món đó với lý do mới `item_removed`, và giảm `total` tương ứng;
+  - nếu đơn hết món thì hủy cả đơn như admin hủy (hoàn cả phí).
+- **Worker:** route admin cho đổi món, báo hết và bỏ món. `adminId` lấy từ JWT.
+
+Việc:
+
+- [ ] Migration 016, kèm SQL test cho: đổi một phần, đổi gộp dòng cùng giá, đổi khác giá, báo hết hàng loạt, bỏ món, bỏ món cuối, chặn sau khi đã giao, chặn người không phải admin.
+- [ ] Worker routes, schema zod dùng chung, test.
+- [ ] Admin:
+  - tab Gửi quán: nút "Báo hết" trên mỗi món;
+  - tab Phát cơm: nút "Đổi món" trên mỗi đơn, và nhãn "Đã đổi";
+  - tab Hoàn tiền: hiện lý do mới.
+- [ ] Người đặt:
+  - thẻ đơn ghi "đổi từ … (quán hết món)";
+  - banner "Món của bạn đã được đổi" cho đơn hôm nay, tự cập nhật qua Realtime.
+- [ ] E2E và axe, typecheck, lint, test xanh, ảnh chụp cho Baro duyệt.
 
 ---
 
