@@ -31,7 +31,7 @@ supabase db reset    # apply migrations + seed vào DB local
 1. **Không commit secret.** Secret Worker: `.dev.vars` (local), `wrangler secret put` (prod). Biến `VITE_*`: `.env.local`. Chỉ commit file `*.example`.
 2. **Giá và mọi quy tắc nghiệp vụ nằm ở DB** (RPC trong `supabase/migrations`). FE chỉ gửi `menuItemId` + `qty`. Không viết lại logic giữ suất/tính tiền ở TypeScript.
 3. **Ghi dữ liệu của người dùng đi qua Worker**, Worker gọi RPC bằng service role với `user_id` lấy từ JWT đã verify — không bao giờ lấy từ body.
-4. **Migration đã apply thì không sửa.** Thay đổi schema → file mới `supabase/migrations/00N_ten.sql`. Function mới phải `revoke execute ... from public, anon, authenticated` rồi grant cho `service_role`.
+4. **Migration đã apply thì không sửa.** Thay đổi schema → file mới `supabase/migrations/00N_ten.sql`. Function mới phải `revoke execute ... from public, anon, authenticated` rồi grant cho `service_role`. Từ migration 015, bảng và function mới **không** tự mở cho `anon`/`authenticated`: bảng mà app đọc qua API phải `enable row level security` + `grant select ... to authenticated` (thêm policy `<bảng>_company_only` restrictive như 015), cột admin ghi thẳng phải grant từng cột. Chạy `supabase/tests/20_security.sql` sau mỗi migration.
 5. **Giờ Việt Nam** (`Asia/Ho_Chi_Minh`) cho mọi hiển thị và so sánh ngày; cron chạy UTC.
 6. **Giao diện bám `docs/design/*.dc.html`**: đúng màu token, font, viền mực, bóng đổ khối, giọng văn miền Bắc thân mật. Không emoji trong giao diện web. Vùng bấm ≥ 44px, có `aria-label` cho nút chỉ có icon.
 7. **Webhook SePay**: verify HMAC trên raw body trước khi parse; lỗi DB trả 5xx để SePay gửi lại; không rate limit webhook.

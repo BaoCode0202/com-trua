@@ -509,6 +509,34 @@ export type Database = {
         };
         Relationships: [];
       };
+      settings_audit: {
+        Row: {
+          changed_at: string;
+          changed_by: string | null;
+          db_user: string;
+          id: number;
+          new_row: NonNullable<Json>;
+          old_row: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          changed_at?: string;
+          changed_by?: string | null;
+          db_user?: string;
+          id?: never;
+          new_row: NonNullable<Json>;
+          old_row: NonNullable<Json>;
+        };
+        Update: {
+          changed_at?: string;
+          changed_by?: string | null;
+          db_user?: string;
+          id?: never;
+          new_row?: NonNullable<Json>;
+          old_row?: NonNullable<Json>;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       menu_item_summary: {
@@ -807,6 +835,7 @@ export type Database = {
         };
       };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_company_session: { Args: Record<PropertyKey, never>; Returns: boolean };
       known_sepay_ids: { Args: { p_ids: number[] }; Returns: number[] };
       mark_menu_delivered: {
         Args: { p_menu_id: number };
