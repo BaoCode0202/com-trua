@@ -1,0 +1,529 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Một lượt cron */5 của Worker",
+    "output": "cron.workflow.html",
+    "quality_profile": "showcase",
+    "parentHref": "system.architecture.html",
+    "repository": {
+      "url": "https://github.com/BaoCode0202/com-trua.git",
+      "revision": "683bb3b193d43e178e11a4fef135c32904e397bd"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Bước code Worker"
+        },
+        "security": {
+          "label": "Điều kiện rẽ nhánh"
+        },
+        "database": {
+          "label": "Hàm database (claim, trả lại)"
+        },
+        "cloud": {
+          "label": "Cloudflare Cron"
+        },
+        "external": {
+          "label": "Bên ngoài hoặc bỏ qua"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "trigger",
+      "label": "Cloudflare và SePay"
+    },
+    {
+      "id": "steps",
+      "label": "runScheduledJobs: mỗi bước try/catch riêng"
+    },
+    {
+      "id": "notify",
+      "label": "Báo Discord: claim → gửi → trả lại",
+      "variant": "exception"
+    },
+    {
+      "id": "outside",
+      "label": "Kết quả gửi"
+    }
+  ],
+  "phases": [
+    {
+      "id": "state-changes",
+      "label": "Đổi trạng thái",
+      "fromCol": 0,
+      "toCol": 1,
+      "variant": "emphasis"
+    },
+    {
+      "id": "announcements",
+      "label": "Báo tin (claim trước)",
+      "fromCol": 2,
+      "toCol": 4
+    },
+    {
+      "id": "reconcile-phase",
+      "label": "Đối soát",
+      "fromCol": 5,
+      "toCol": 5,
+      "variant": "dashed"
+    }
+  ],
+  "mainPath": [
+    "cron_tick",
+    "step_expire",
+    "step_close",
+    "step_announce",
+    "step_remind",
+    "step_refunds",
+    "step_reconcile"
+  ],
+  "nodes": [
+    {
+      "id": "cron_tick",
+      "lane": "trigger",
+      "col": 0,
+      "type": "cloud",
+      "label": "Cron */5 * * * *",
+      "sublabel": "UTC, scheduled()",
+      "explanation": "wrangler.jsonc khai một lịch */5 (giờ UTC). Handler scheduled() trong src/worker/index.ts gọi ctx.waitUntil(runScheduledJobs(env, controller.scheduledTime)); mọi so sánh ngày giờ VN nằm trong các hàm database.",
+      "sources": [
+        {
+          "path": "wrangler.jsonc",
+          "line": 12,
+          "end_line": 13,
+          "label": "lịch cron"
+        },
+        {
+          "path": "src/worker/index.ts",
+          "line": 6,
+          "end_line": 12,
+          "label": "scheduled()"
+        },
+        {
+          "path": "src/worker/services/scheduled.ts",
+          "line": 45,
+          "end_line": 68,
+          "label": "chạy bước, gom lỗi"
+        }
+      ]
+    },
+    {
+      "id": "sepay_api",
+      "lane": "trigger",
+      "col": 5,
+      "type": "external",
+      "label": "SePay User API",
+      "sublabel": "transactions/list",
+      "explanation": "GET https://my.sepay.vn/userapi/transactions/list?transaction_date_min=<2 giờ trước, giờ VN> với Bearer SEPAY_API_TOKEN, timeout 10 giây. Trả giao dịch của mọi tài khoản trong công ty SePay; HTTP 429 thành lỗi rate_limited để bỏ lượt.",
+      "sources": [
+        {
+          "path": "src/worker/lib/sepay-api.ts",
+          "line": 5,
+          "end_line": 9,
+          "label": "endpoint"
+        },
+        {
+          "path": "src/worker/lib/sepay-api.ts",
+          "line": 107,
+          "end_line": 133,
+          "label": "fetchRecentTransactions"
+        }
+      ]
+    },
+    {
+      "id": "step_expire",
+      "lane": "steps",
+      "col": 0,
+      "type": "backend",
+      "label": "1. Hết hạn đơn",
+      "sublabel": "expire_overdue_orders",
+      "explanation": "RPC expire_overdue_orders: mọi đơn pending_payment đã quá payment_expires_at (for update skip locked) đi qua expire_order: trả suất, hoàn phần đã chuyển trừ phí, status = expired.",
+      "sources": [
+        {
+          "path": "src/worker/services/scheduled.ts",
+          "line": 28,
+          "end_line": 43,
+          "label": "danh sách bước"
+        },
+        {
+          "path": "supabase/migrations/010_payment_deadline.sql",
+          "line": 32,
+          "end_line": 48,
+          "label": "expire_overdue_orders"
+        }
+      ]
+    },
+    {
+      "id": "step_close",
+      "lane": "steps",
+      "col": 1,
+      "type": "backend",
+      "label": "2. Chốt mâm",
+      "sublabel": "close_due_menus",
+      "explanation": "RPC close_due_menus chạy lại expire_overdue_orders rồi đổi menu published đã tới closes_at sang closed (ghi closed_at). Không báo tin ở bước này: việc báo tách sang bước 3 để lỗi đọc dữ liệu hay Discord không làm mất bảng gửi quán.",
+      "sources": [
+        {
+          "path": "src/worker/services/cron-jobs.ts",
+          "line": 30,
+          "end_line": 33,
+          "label": "closeDueMenus"
+        },
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 535,
+          "end_line": 545,
+          "label": "close_due_menus"
+        }
+      ]
+    },
+    {
+      "id": "step_announce",
+      "lane": "steps",
+      "col": 2,
+      "type": "backend",
+      "label": "3. Báo chốt mâm",
+      "sublabel": "claim_closing_announcements",
+      "explanation": "Cần DISCORD_WEBHOOK_ADMIN. Nhận các mâm hôm nay đã closed mà chưa báo (closing_announced_at). Gửi #com-admin bảng gửi quán (đơn paid, bỏ đơn giả lập); chỉ khi tới được admin mới gửi #com-trua số suất (không ai đặt thì thôi). Tin #com-trua lỗi không trả lại. Bảng admin lỗi hoặc đọc dữ liệu lỗi thì trả lại (closing) để lượt sau báo lại. Mâm ngày cũ chốt lặng lẽ.",
+      "sources": [
+        {
+          "path": "src/worker/services/cron-jobs.ts",
+          "line": 49,
+          "end_line": 99,
+          "label": "announceClosedMenus"
+        },
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 45,
+          "end_line": 56,
+          "label": "claim_closing_announcements"
+        }
+      ]
+    },
+    {
+      "id": "step_remind",
+      "lane": "steps",
+      "col": 3,
+      "type": "backend",
+      "label": "4. Nhắc sắp chốt",
+      "sublabel": "claim_closing_reminders",
+      "explanation": "Cần DISCORD_WEBHOOK_PUBLIC. Nhận mâm hôm nay còn 5–15 phút tới giờ chốt thật, mỗi mâm một lần (reminder_sent_at). Gửi #com-trua \"Còn N phút\"; gửi không được thì trả lại (reminder).",
+      "sources": [
+        {
+          "path": "src/worker/services/cron-jobs.ts",
+          "line": 101,
+          "end_line": 119,
+          "label": "remindClosing"
+        },
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 29,
+          "end_line": 43,
+          "label": "claim_closing_reminders"
+        }
+      ]
+    },
+    {
+      "id": "step_refunds",
+      "lane": "steps",
+      "col": 4,
+      "type": "backend",
+      "label": "5. Báo dòng hoàn mới",
+      "sublabel": "claim_new_refunds(10)",
+      "explanation": "Cần DISCORD_WEBHOOK_ADMIN. Nhận tối đa 10 dòng refunds pending chưa báo (notified_at), gộp một tin #com-admin; gửi không được thì trả lại cả nhóm (refund).",
+      "sources": [
+        {
+          "path": "src/worker/services/cron-jobs.ts",
+          "line": 121,
+          "end_line": 138,
+          "label": "announceNewRefunds"
+        },
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 59,
+          "end_line": 90,
+          "label": "claim_new_refunds"
+        }
+      ]
+    },
+    {
+      "id": "step_reconcile",
+      "lane": "steps",
+      "col": 5,
+      "type": "backend",
+      "label": "6. Đối soát SePay",
+      "sublabel": "phút UTC chia hết cho 15",
+      "explanation": "Thiếu SEPAY_API_TOKEN hoặc chưa có TK nhận tiền: bỏ qua. SePay 429: bỏ lượt. Giao dịch của TK quán mà database chưa có (known_sepay_ids) → reconcile_bank_transaction, cũ trước, tối đa 10 mỗi lượt, rồi một tin #com-admin không cần claim (đã ghi thì lượt sau không xử lý lại). Tiền mang mã đơn có thật vào TK khác → claim_foreign_account_alerts rồi cảnh báo #com-admin; gửi lỗi thì trả lại (foreign_alert). Một giao dịch lỗi không chặn giao dịch sau, nhưng bước vẫn ném lỗi đầu tiên.",
+      "sources": [
+        {
+          "path": "src/worker/services/reconcile.ts",
+          "line": 22,
+          "end_line": 40,
+          "label": "chu kỳ 15 phút"
+        },
+        {
+          "path": "src/worker/services/reconcile.ts",
+          "line": 100,
+          "end_line": 181,
+          "label": "ghi bù + cảnh báo"
+        },
+        {
+          "path": "src/worker/services/reconcile.ts",
+          "line": 200,
+          "end_line": 237,
+          "label": "reconcileSepay"
+        }
+      ]
+    },
+    {
+      "id": "skip_unconfigured",
+      "lane": "notify",
+      "col": 2,
+      "type": "external",
+      "label": "Bỏ qua, không claim",
+      "sublabel": "cấu hình xong vẫn báo được",
+      "explanation": "Mỗi bước báo tin kiểm tra webhook kênh đích trước khi gọi claim_*: chưa cấu hình (hoặc chỉ có khoảng trắng) thì trả 0 và không đánh dấu gì trong database.",
+      "sources": [
+        {
+          "path": "src/worker/services/cron-jobs.ts",
+          "line": 26,
+          "end_line": 28,
+          "label": "hasWebhook"
+        },
+        {
+          "path": "src/worker/services/cron-jobs.ts",
+          "line": 81,
+          "end_line": 83,
+          "label": "kiểm tra trước claim"
+        }
+      ]
+    },
+    {
+      "id": "has_webhook",
+      "lane": "notify",
+      "col": 3,
+      "type": "security",
+      "label": "Có webhook kênh đích?",
+      "sublabel": "DISCORD_WEBHOOK_*",
+      "explanation": "DISCORD_WEBHOOK_PUBLIC (#com-trua) và DISCORD_WEBHOOK_ADMIN (#com-admin) là biến tuỳ chọn của Worker, chưa nằm trong secrets.required.",
+      "sources": [
+        {
+          "path": "src/worker/env.d.ts",
+          "line": 1,
+          "end_line": 13,
+          "label": "biến tuỳ chọn"
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "lane": "notify",
+      "col": 4,
+      "type": "database",
+      "label": "Claim trong database",
+      "sublabel": "UPDATE … RETURNING",
+      "explanation": "claim_closing_announcements, claim_closing_reminders, claim_new_refunds, claim_foreign_account_alerts đánh dấu và trả về đúng các việc vừa nhận trong một câu lệnh, nên hai lượt cron chồng nhau không báo trùng.",
+      "sources": [
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 1,
+          "end_line": 21,
+          "label": "cơ chế claim"
+        },
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 228,
+          "end_line": 236,
+          "label": "claim_foreign_account_alerts"
+        }
+      ]
+    },
+    {
+      "id": "post",
+      "lane": "notify",
+      "col": 5,
+      "type": "backend",
+      "label": "postToDiscord",
+      "sublabel": "timeout 8s, không ném lỗi",
+      "explanation": "fetch POST tới URL webhook với allowed_mentions.parse = [] và cờ tắt khung xem trước link. Trả sent / skipped / failed; HTTP không 2xx, lỗi mạng hay quá 8 giây đều là failed. URL webhook không bao giờ ghi ra log.",
+      "sources": [
+        {
+          "path": "src/worker/services/discord.ts",
+          "line": 1,
+          "end_line": 44,
+          "label": "postToDiscord"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "lane": "outside",
+      "col": 4,
+      "type": "database",
+      "label": "release_cron_claims",
+      "sublabel": "lượt sau gửi lại",
+      "explanation": "Xoá dấu đã nhận theo loại: reminder → reminder_sent_at, closing → closing_announced_at, refund → notified_at (chỉ dòng còn pending), foreign_alert → xoá dòng sepay_foreign_alerts.",
+      "sources": [
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 239,
+          "end_line": 256,
+          "label": "release_cron_claims"
+        },
+        {
+          "path": "src/worker/services/cron-repository.ts",
+          "line": 156,
+          "end_line": 160,
+          "label": "releaseClaims"
+        }
+      ]
+    },
+    {
+      "id": "discord",
+      "lane": "outside",
+      "col": 5,
+      "type": "external",
+      "label": "Discord webhook",
+      "sublabel": "#com-trua, #com-admin",
+      "sources": [
+        {
+          "path": "src/worker/services/discord.ts",
+          "line": 16,
+          "end_line": 39,
+          "label": "POST webhook"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "tick-start",
+      "from": "cron_tick",
+      "to": "step_expire",
+      "label": "waitUntil",
+      "variant": "emphasis"
+    },
+    {
+      "id": "expire-close",
+      "from": "step_expire",
+      "to": "step_close",
+      "variant": "emphasis"
+    },
+    {
+      "id": "close-announce",
+      "from": "step_close",
+      "to": "step_announce",
+      "variant": "emphasis"
+    },
+    {
+      "id": "announce-remind",
+      "from": "step_announce",
+      "to": "step_remind",
+      "variant": "emphasis"
+    },
+    {
+      "id": "remind-refunds",
+      "from": "step_remind",
+      "to": "step_refunds",
+      "variant": "emphasis"
+    },
+    {
+      "id": "refunds-reconcile",
+      "from": "step_refunds",
+      "to": "step_reconcile",
+      "label": "phút % 15 = 0",
+      "variant": "dashed"
+    },
+    {
+      "id": "reconcile-fetch",
+      "from": "step_reconcile",
+      "to": "sepay_api",
+      "label": "GET 2 giờ gần nhất"
+    },
+    {
+      "id": "announce-check",
+      "from": "step_announce",
+      "to": "has_webhook",
+      "label": "#com-admin",
+      "role": "branch"
+    },
+    {
+      "id": "remind-check",
+      "from": "step_remind",
+      "to": "has_webhook",
+      "label": "#com-trua",
+      "role": "branch"
+    },
+    {
+      "id": "refunds-check",
+      "from": "step_refunds",
+      "to": "has_webhook",
+      "label": "#com-admin",
+      "role": "branch"
+    },
+    {
+      "id": "check-skip",
+      "from": "has_webhook",
+      "to": "skip_unconfigured",
+      "label": "chưa cấu hình",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "check-claim",
+      "from": "has_webhook",
+      "to": "claim",
+      "label": "có"
+    },
+    {
+      "id": "claim-post",
+      "from": "claim",
+      "to": "post",
+      "label": "việc vừa nhận"
+    },
+    {
+      "id": "post-discord",
+      "from": "post",
+      "to": "discord",
+      "label": "POST JSON"
+    },
+    {
+      "id": "post-release",
+      "from": "post",
+      "to": "release",
+      "label": "failed",
+      "variant": "security",
+      "role": "error"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Bước độc lập",
+      "items": [
+        "Sáu bước chạy lần lượt; mỗi bước bọc try/catch nên một bước lỗi không chặn bước sau.",
+        "Cuối lượt, nếu có bước lỗi thì ném \"Cron lỗi ở: …\" để thấy trong Workers Logs.",
+        "Bước 6 chỉ được thêm vào danh sách khi phút UTC của scheduledTime chia hết cho 15."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Claim và trả lại",
+      "items": [
+        "Chưa cấu hình webhook kênh đích: không claim gì, nên cấu hình xong vẫn báo được việc cũ.",
+        "Đã claim mà gửi Discord thất bại: release_cron_claims trả lại để lượt cron sau gửi lại.",
+        "Cùng mẫu áp cho cảnh báo tiền mang mã đơn vào TK khác ở bước 6 (claim_foreign_account_alerts, loại foreign_alert)."
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Đối soát ghi tiền",
+      "items": [
+        "Giao dịch bù đi qua reconcile_bank_transaction → apply_bank_transaction với nguồn reconcile, dùng chung lớp chặn trùng với webhook.",
+        "Nghi trùng khác nguồn (cùng tiền, cùng mã tham chiếu hoặc giờ ngân hàng) được lưu vào bank_transaction_suspects, không cộng tiền."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Đặt đơn và thanh toán qua SePay",
+    "output": "order-payment.sequence.html",
+    "quality_profile": "showcase",
+    "parentHref": "system.architecture.html",
+    "repository": {
+      "url": "https://github.com/BaoCode0202/com-trua.git",
+      "revision": "683bb3b193d43e178e11a4fef135c32904e397bd"
+    },
+    "legend": {
+      "entries": {
+        "default": {
+          "label": "lời gọi"
+        },
+        "emphasis": {
+          "label": "lời gọi chính"
+        },
+        "security": {
+          "label": "xác thực"
+        },
+        "dashed": {
+          "label": "bất đồng bộ"
+        },
+        "return": {
+          "label": "trả lời / từ chối"
+        }
+      }
+    }
+  },
+  "participants": [
+    {
+      "id": "employee",
+      "type": "external",
+      "icon": "person",
+      "label": "Nhân viên",
+      "sublabel": "@ticketbox.vn",
+      "sources": [
+        {
+          "path": "CLAUDE.md",
+          "line": 3,
+          "end_line": 4,
+          "label": "người dùng nội bộ"
+        }
+      ]
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "SPA",
+      "sublabel": "trình duyệt",
+      "explanation": "useCheckout gửi giỏ kèm idempotency key qua postApi (Bearer access token). usePayPage đọc đơn bằng useOrderWatch (Realtime + hỏi lại 5 giây), đọc TK nhận tiền trong settings và dựng URL ảnh VietQR; phase = paid thì chuyển sang trang thành công.",
+      "sources": [
+        {
+          "path": "src/client/hooks/useCheckout.ts",
+          "line": 54,
+          "end_line": 84,
+          "label": "useCheckout"
+        },
+        {
+          "path": "src/client/components/order/usePayPage.ts",
+          "line": 55,
+          "end_line": 108,
+          "label": "usePayPage"
+        },
+        {
+          "path": "src/client/hooks/useOrderWatch.ts",
+          "line": 16,
+          "end_line": 51,
+          "label": "useOrderWatch"
+        }
+      ]
+    },
+    {
+      "id": "vietqr",
+      "type": "external",
+      "label": "VietQR",
+      "sublabel": "img.vietqr.io",
+      "sources": [
+        {
+          "path": "src/client/lib/payments/vietqr.ts",
+          "line": 1,
+          "end_line": 35,
+          "label": "vietQrUrl"
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "Hono /api",
+      "explanation": "/api/orders đi qua requireAuth rồi rateLimit (ORDER_LIMITER 5 lần/phút theo email) trước khi route chạy. /api/webhooks/* nằm trong PUBLIC_PATHS nên không qua hai middleware này; webhook tự xác thực HMAC.",
+      "sources": [
+        {
+          "path": "src/worker/app.ts",
+          "line": 15,
+          "end_line": 37,
+          "label": "middleware + route"
+        },
+        {
+          "path": "src/worker/routes/orders.ts",
+          "line": 27,
+          "end_line": 47,
+          "label": "POST /api/orders"
+        },
+        {
+          "path": "src/worker/routes/webhooks.ts",
+          "line": 74,
+          "end_line": 133,
+          "label": "POST /api/webhooks/sepay"
+        }
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "Supabase Auth",
+      "sublabel": "getUser",
+      "sources": [
+        {
+          "path": "src/worker/middleware/auth.ts",
+          "line": 41,
+          "end_line": 67,
+          "label": "requireAuth"
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Postgres",
+      "sublabel": "RPC + RLS",
+      "explanation": "create_order kiểm tra quán mở, menu đang mở, giới hạn suất mỗi đơn và số đơn mỗi ngày, giữ suất từng món (atomic), tính tiền món + phí dịch vụ, sinh mã CM… và hạn trả. create_order và apply_bank_transaction là hàm security definer chỉ service_role gọi được. Trình duyệt đọc orders, settings qua RLS (đơn của chính mình).",
+      "sources": [
+        {
+          "path": "supabase/migrations/003_service_fee.sql",
+          "line": 11,
+          "end_line": 103,
+          "label": "create_order"
+        },
+        {
+          "path": "supabase/migrations/014_suspect_transactions.sql",
+          "line": 104,
+          "end_line": 140,
+          "label": "apply_bank_transaction"
+        },
+        {
+          "path": "supabase/migrations/010_payment_deadline.sql",
+          "line": 54,
+          "end_line": 91,
+          "label": "apply_payment"
+        }
+      ]
+    },
+    {
+      "id": "realtime",
+      "type": "messagebus",
+      "label": "Realtime",
+      "sublabel": "postgres_changes",
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 616,
+          "end_line": 619,
+          "label": "publication orders"
+        },
+        {
+          "path": "src/client/lib/supabase.ts",
+          "line": 90,
+          "end_line": 136,
+          "label": "watchTableChanges"
+        }
+      ]
+    },
+    {
+      "id": "sepay",
+      "type": "external",
+      "label": "Ngân hàng + SePay",
+      "sublabel": "webhook HMAC",
+      "sources": [
+        {
+          "path": "docs/PLAN.md",
+          "line": 360,
+          "end_line": 364,
+          "label": "cấu hình webhook"
+        },
+        {
+          "path": "src/client/lib/payments/transfer-content.ts",
+          "line": 1,
+          "end_line": 13,
+          "label": "nội dung CK"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 570,
+      "label": "1. Đặt đơn"
+    },
+    {
+      "from": 578,
+      "to": 840,
+      "label": "2. Trang thanh toán"
+    },
+    {
+      "from": 848,
+      "to": 1346,
+      "label": "3. Chuyển khoản và webhook"
+    },
+    {
+      "from": 1354,
+      "to": 1556,
+      "label": "4. Realtime và trang thành công"
+    }
+  ],
+  "messages": [
+    {
+      "id": "pick-dishes",
+      "from": "employee",
+      "to": "spa",
+      "y": 190,
+      "label": "chọn món, bấm Đặt cơm thôi!"
+    },
+    {
+      "id": "post-order",
+      "from": "spa",
+      "to": "worker",
+      "y": 224,
+      "label": "POST /api/orders + Bearer JWT",
+      "variant": "emphasis",
+      "note": "body: menuId, items (menuItemId, qty), idempotencyKey; không gửi giá"
+    },
+    {
+      "id": "verify-jwt",
+      "from": "worker",
+      "to": "auth",
+      "y": 294,
+      "label": "auth.getUser(token)",
+      "variant": "security",
+      "note": "token hỏng, email chưa xác nhận hoặc ngoài @ticketbox.vn → 401"
+    },
+    {
+      "id": "jwt-ok",
+      "from": "auth",
+      "to": "worker",
+      "y": 364,
+      "label": "user đã xác minh",
+      "variant": "return"
+    },
+    {
+      "id": "rpc-create",
+      "from": "worker",
+      "to": "db",
+      "y": 400,
+      "label": "rpc create_order(user_id từ JWT)",
+      "variant": "emphasis",
+      "note": "sau rate limit 5/phút (429); DB giữ suất, tính tiền + phí"
+    },
+    {
+      "id": "order-row",
+      "from": "db",
+      "to": "worker",
+      "y": 488,
+      "label": "đơn pending_payment, mã CM…",
+      "variant": "return",
+      "note": "lỗi nghiệp vụ (SOLD_OUT, HAS_PENDING_ORDER…) → 409"
+    },
+    {
+      "id": "order-json",
+      "from": "worker",
+      "to": "spa",
+      "y": 554,
+      "label": "200 { data: order }",
+      "variant": "return"
+    },
+    {
+      "id": "read-order",
+      "from": "spa",
+      "to": "db",
+      "y": 608,
+      "label": "đọc đơn + TK nhận tiền (RLS)",
+      "note": "trang /orders/:id/pay"
+    },
+    {
+      "id": "order-view",
+      "from": "db",
+      "to": "spa",
+      "y": 668,
+      "label": "đơn + settings.bank_*",
+      "variant": "return"
+    },
+    {
+      "id": "qr-get",
+      "from": "spa",
+      "to": "vietqr",
+      "y": 702,
+      "label": "GET ảnh QR",
+      "note": "số còn thiếu, nội dung = mã đơn"
+    },
+    {
+      "id": "qr-image",
+      "from": "vietqr",
+      "to": "spa",
+      "y": 762,
+      "label": "ảnh QR",
+      "variant": "return"
+    },
+    {
+      "id": "subscribe",
+      "from": "spa",
+      "to": "realtime",
+      "y": 794,
+      "label": "subscribe orders id=eq.<id>",
+      "variant": "dashed",
+      "note": "kèm hỏi lại mỗi 5 giây"
+    },
+    {
+      "id": "bank-transfer",
+      "from": "employee",
+      "to": "sepay",
+      "y": 878,
+      "label": "quét QR, chuyển khoản",
+      "variant": "emphasis"
+    },
+    {
+      "id": "webhook-post",
+      "from": "sepay",
+      "to": "worker",
+      "y": 912,
+      "label": "POST /api/webhooks/sepay",
+      "variant": "security",
+      "note": "HMAC trên raw body; không qua requireAuth, không rate limit"
+    },
+    {
+      "id": "reject-401",
+      "from": "worker",
+      "to": "sepay",
+      "y": 982,
+      "label": "401: sai chữ ký hoặc timestamp",
+      "variant": "return",
+      "note": "cũng từ chối: 500 thiếu secret, 413 > 64KB, 400 sai dạng, 503 chưa có TK quán"
+    },
+    {
+      "id": "rpc-apply",
+      "from": "worker",
+      "to": "db",
+      "y": 1062,
+      "label": "rpc apply_bank_transaction(payload)",
+      "variant": "emphasis",
+      "note": "id đã có → duplicate; khác nguồn, trùng tiền + mã tham chiếu/giờ → duplicate_suspect, không ghi"
+    },
+    {
+      "id": "apply-result",
+      "from": "db",
+      "to": "worker",
+      "y": 1150,
+      "label": "matched: orders.status = paid",
+      "variant": "return",
+      "note": "apply_payment; thiếu → underpaid; quá hạn → late_payment"
+    },
+    {
+      "id": "reject-500",
+      "from": "worker",
+      "to": "sepay",
+      "y": 1218,
+      "label": "500 khi lỗi DB → SePay gửi lại",
+      "variant": "return",
+      "note": "database chống ghi trùng nên gửi lại an toàn"
+    },
+    {
+      "id": "ack-200",
+      "from": "worker",
+      "to": "sepay",
+      "y": 1286,
+      "label": "200 { success: true }",
+      "variant": "return",
+      "note": "sau đó báo #com-admin qua waitUntil (trừ duplicate)"
+    },
+    {
+      "id": "row-change",
+      "from": "db",
+      "to": "realtime",
+      "y": 1384,
+      "label": "UPDATE orders",
+      "variant": "dashed"
+    },
+    {
+      "id": "push-change",
+      "from": "realtime",
+      "to": "spa",
+      "y": 1416,
+      "label": "postgres_changes",
+      "variant": "dashed",
+      "note": "RLS: chỉ đơn của mình"
+    },
+    {
+      "id": "refetch",
+      "from": "spa",
+      "to": "db",
+      "y": 1476,
+      "label": "đọc lại đơn"
+    },
+    {
+      "id": "paid-row",
+      "from": "db",
+      "to": "spa",
+      "y": 1506,
+      "label": "status = paid",
+      "variant": "return"
+    },
+    {
+      "id": "success-page",
+      "from": "spa",
+      "to": "employee",
+      "y": 1538,
+      "label": "chuyển /orders/:id/success",
+      "variant": "return"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Ranh giới tin cậy",
+      "items": [
+        "Trình duyệt không gửi giá hay user_id: Worker lấy user_id từ JWT đã verify, giá do create_order tính.",
+        "Worker gọi RPC bằng secret key (bỏ qua RLS); trình duyệt chỉ đọc đơn của mình qua RLS."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Webhook trả lời gì",
+      "items": [
+        "401 khi thiếu hoặc sai chữ ký HMAC-SHA256 của {timestamp}.{raw body}, hoặc timestamp lệch quá 1 giờ.",
+        "200 nhưng bỏ qua: nút Gửi thử (id 0), tiền ra, hoặc tiền vào tài khoản khác TK quán trong Cài đặt.",
+        "Lỗi database ném ra handleError → 500, SePay gửi lại; apply_bank_transaction chống ghi trùng theo sepay_id."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Khi Realtime rớt",
+      "items": [
+        "useOrderWatch vẫn hỏi lại database mỗi 5 giây khi đơn còn chờ; dừng khi đơn rời pending_payment hoặc quá hạn hơn 10 phút.",
+        "Chuyển thiếu: trang hiện toast và QR đổi sang số còn thiếu thay vì chuyển trang."
+      ]
+    }
+  ]
+}

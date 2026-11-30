@@ -1,0 +1,225 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Vòng đời đơn hàng (orders.status)",
+    "output": "order.lifecycle.html",
+    "quality_profile": "showcase",
+    "parentHref": "system.architecture.html",
+    "repository": {
+      "url": "https://github.com/BaoCode0202/com-trua.git",
+      "revision": "683bb3b193d43e178e11a4fef135c32904e397bd"
+    },
+    "legend": {
+      "entries": {
+        "start": {
+          "label": "trạng thái khởi đầu"
+        },
+        "success": {
+          "label": "đã thanh toán"
+        },
+        "failure": {
+          "label": "kết thúc không thanh toán"
+        },
+        "neutral": {
+          "label": "kết thúc do hủy"
+        },
+        "final": {
+          "label": "trạng thái cuối"
+        }
+      }
+    }
+  },
+  "mainPath": [
+    "pending_payment",
+    "paid"
+  ],
+  "states": [
+    {
+      "id": "pending_payment",
+      "type": "start",
+      "label": "pending_payment",
+      "sublabel": "chờ chuyển khoản, đang giữ suất",
+      "tag": "create_order",
+      "explanation": "Đơn sinh ra ở trạng thái này khi Worker gọi create_order (POST /api/orders). Database giữ suất từng món ngay lúc tạo (daily_menu_items.taken), sinh mã CM + 6 ký tự và đặt payment_expires_at = min(bây giờ + payment_window, giờ chốt). Mỗi người chỉ có tối đa một đơn pending_payment (unique index one_pending_order_per_user). Chuyển thiếu vẫn ở trạng thái này, chỉ tăng paid_amount.",
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 128,
+          "end_line": 129,
+          "label": "một đơn chờ mỗi người"
+        },
+        {
+          "path": "supabase/migrations/003_service_fee.sql",
+          "line": 49,
+          "end_line": 98,
+          "label": "create_order tạo đơn"
+        },
+        {
+          "path": "supabase/migrations/010_payment_deadline.sql",
+          "line": 80,
+          "end_line": 85,
+          "label": "chuyển thiếu: underpaid"
+        }
+      ]
+    },
+    {
+      "id": "paid",
+      "type": "success",
+      "label": "paid",
+      "sublabel": "đã đủ tiền, giữ suất",
+      "tag": "apply_payment",
+      "explanation": "apply_payment chuyển đơn sang paid khi paid_amount ≥ total và ghi paid_at. Phần chuyển thừa được xếp một dòng hoàn lý do overpaid. apply_payment được gọi từ apply_bank_transaction (webhook SePay và cron đối soát), admin_assign_transaction (admin gán giao dịch chưa khớp) và accept_suspect_transaction (admin Ghi nhận giao dịch nghi trùng). Tiền chuyển thêm vào đơn đã paid giữ nguyên trạng thái và xếp hoàn duplicate_payment.",
+      "sources": [
+        {
+          "path": "supabase/migrations/010_payment_deadline.sql",
+          "line": 54,
+          "end_line": 91,
+          "label": "apply_payment"
+        },
+        {
+          "path": "supabase/migrations/014_suspect_transactions.sql",
+          "line": 92,
+          "end_line": 96,
+          "label": "record_bank_transaction"
+        },
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 490,
+          "end_line": 508,
+          "label": "admin_assign_transaction"
+        }
+      ]
+    },
+    {
+      "id": "expired",
+      "type": "failure",
+      "label": "expired",
+      "sublabel": "quá hạn trả, đã trả suất",
+      "tag": "cancelled_by = system",
+      "explanation": "Mọi đường hết hạn đi qua expire_order (010): chỉ đơn còn pending_payment; trả suất về menu, hoàn phần đã chuyển trừ phí dịch vụ (lý do underpaid_expired), đặt status = expired và cancelled_by = system. Trạng thái cuối: tiền về sau đó không đổi trạng thái mà xếp hoàn late_payment.",
+      "sources": [
+        {
+          "path": "supabase/migrations/010_payment_deadline.sql",
+          "line": 16,
+          "end_line": 48,
+          "label": "expire_order + cron"
+        },
+        {
+          "path": "supabase/migrations/010_payment_deadline.sql",
+          "line": 97,
+          "end_line": 117,
+          "label": "trigger đặt đơn mới"
+        },
+        {
+          "path": "supabase/migrations/007_admin_menu.sql",
+          "line": 29,
+          "end_line": 47,
+          "label": "close_menu_early"
+        }
+      ]
+    },
+    {
+      "id": "cancelled",
+      "type": "neutral",
+      "label": "cancelled",
+      "sublabel": "đã hủy, đã trả suất",
+      "tag": "cancelled_by = user / admin",
+      "explanation": "do_cancel chỉ nhận đơn pending_payment hoặc paid (còn lại NOT_CANCELLABLE), xếp dòng hoàn, trả suất rồi đặt status = cancelled. Người đặt hủy qua POST /api/orders/:id/cancel (cancel_order): chỉ đơn của mình, trước giờ chốt, hoàn phần đã trả trừ phí; còn tiền phải hoàn mà chưa có TK nhận hoàn thì NEED_REFUND_ACCOUNT. Admin hủy qua POST /api/admin/orders/:id/cancel (admin_cancel_order): bất kỳ lúc nào, hoàn cả phí. Trạng thái cuối: tiền về sau đó xếp hoàn late_payment.",
+      "sources": [
+        {
+          "path": "supabase/migrations/006_keep_service_fee.sql",
+          "line": 12,
+          "end_line": 46,
+          "label": "do_cancel + hoàn trừ phí"
+        },
+        {
+          "path": "supabase/migrations/011_refund_account_checks.sql",
+          "line": 52,
+          "end_line": 69,
+          "label": "cancel_order (người đặt)"
+        },
+        {
+          "path": "supabase/migrations/012_admin_operations.sql",
+          "line": 123,
+          "end_line": 131,
+          "label": "admin_cancel_order"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "pay-matched",
+      "from": "pending_payment",
+      "to": "paid",
+      "label": "đủ tiền (matched)",
+      "note": "webhook, đối soát hoặc admin gán GD",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pay-underpaid",
+      "from": "pending_payment",
+      "to": "pending_payment",
+      "label": "chuyển thiếu (underpaid)",
+      "note": "paid_amount tăng, QR đổi số còn thiếu"
+    },
+    {
+      "id": "pay-duplicate",
+      "from": "paid",
+      "to": "paid",
+      "label": "chuyển thêm",
+      "note": "giữ paid, hoàn duplicate_payment"
+    },
+    {
+      "id": "expire",
+      "from": "pending_payment",
+      "to": "expired",
+      "label": "hết hạn",
+      "note": "cron · chốt sớm · tiền trễ · đơn mới"
+    },
+    {
+      "id": "cancel-pending",
+      "from": "pending_payment",
+      "to": "cancelled",
+      "label": "hủy (người đặt / admin)",
+      "note": "người đặt trước giờ chốt; admin mọi lúc"
+    },
+    {
+      "id": "cancel-paid",
+      "from": "paid",
+      "to": "cancelled",
+      "label": "hủy (người đặt / admin)",
+      "note": "người đặt trước giờ chốt; admin mọi lúc"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Ai làm đơn đổi trạng thái",
+      "items": [
+        "Người đặt: tạo và hủy đơn qua Worker (create_order, cancel_order); user_id lấy từ JWT đã verify.",
+        "Admin: hủy đơn, chốt sớm, gán giao dịch chưa khớp, Ghi nhận giao dịch nghi trùng, đều qua /api/admin.",
+        "Tiền vào: webhook SePay và cron đối soát gọi apply_bank_transaction → apply_payment.",
+        "Cron */5: expire_overdue_orders (cũng chạy đầu close_due_menus). Trigger trên orders: đơn quá hạn của chính người đó hết hạn trước khi tạo đơn mới."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Hoàn tiền không phải trạng thái đơn",
+      "items": [
+        "orders.status chỉ có 4 giá trị; hoàn tiền là dòng riêng trong bảng refunds (status pending → done).",
+        "Database tự xếp dòng hoàn (queue_refund): user_cancel, admin_cancel, underpaid_expired, late_payment, duplicate_payment, overpaid.",
+        "Admin tạo dòng manual cho giao dịch không khớp đơn nào; bấm Đã hoàn (mark_refund_done) chỉ đi một chiều pending → done."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Tiền về khi đơn đã kết thúc",
+      "items": [
+        "Đơn expired hoặc cancelled nhận thêm tiền: giữ nguyên trạng thái, apply_payment trả late_payment và xếp hoàn đủ số đó.",
+        "Không có đường quay lại: expired và cancelled là trạng thái cuối; đặt lại là tạo đơn mới."
+      ]
+    }
+  ]
+}

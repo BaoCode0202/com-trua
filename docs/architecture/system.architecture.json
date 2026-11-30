@@ -1,0 +1,771 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Cơm Trưa nhà mình: toàn hệ thống",
+    "output": "system.architecture.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/BaoCode0202/com-trua.git",
+      "revision": "683bb3b193d43e178e11a4fef135c32904e397bd"
+    },
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Trình duyệt"
+        },
+        "backend": {
+          "label": "Logic xử lý"
+        },
+        "database": {
+          "label": "Lưu trữ"
+        },
+        "cloud": {
+          "label": "Hạ tầng Cloudflare"
+        },
+        "security": {
+          "label": "Xác thực, bảo mật"
+        },
+        "messagebus": {
+          "label": "Đẩy thay đổi"
+        },
+        "external": {
+          "label": "Bên ngoài"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "employee",
+      "type": "external",
+      "icon": "person",
+      "label": "Nhân viên",
+      "sublabel": "người đặt và admin",
+      "explanation": "Chỉ tài khoản Google @ticketbox.vn đăng ký được: trigger handle_new_user từ chối email khác và tạo profiles. Admin là profiles.role = 'admin', đặt tay trong database.",
+      "sources": [
+        {
+          "path": "CLAUDE.md",
+          "line": 3,
+          "end_line": 4,
+          "label": "app nội bộ"
+        },
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 197,
+          "end_line": 217,
+          "label": "handle_new_user"
+        }
+      ],
+      "pos": [
+        57,
+        40
+      ]
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "React SPA",
+      "sublabel": "trình duyệt, TanStack Query",
+      "explanation": "Client Supabase tự dựng từ auth-js + postgrest-js, chỉ có publishable key nên mọi truy vấn đi qua RLS; Realtime tải riêng khi một trang cần nghe thay đổi. Ghi đơn và thao tác admin có hiệu ứng phụ gọi Worker bằng postApi kèm access token.",
+      "sources": [
+        {
+          "path": "src/client/lib/supabase.ts",
+          "line": 6,
+          "end_line": 55,
+          "label": "client Supabase"
+        },
+        {
+          "path": "src/client/lib/api.ts",
+          "line": 45,
+          "end_line": 71,
+          "label": "postApi → /api"
+        },
+        {
+          "path": "src/client/routes/router.tsx",
+          "line": 84,
+          "end_line": 122,
+          "label": "các trang"
+        }
+      ],
+      "pos": [
+        40,
+        170
+      ]
+    },
+    {
+      "id": "worker_fetch",
+      "type": "cloud",
+      "label": "Worker fetch()",
+      "sublabel": "assets SPA; /api/* → Hono",
+      "explanation": "Workers Static Assets phục vụ bản build SPA (route lạ trả index.html); chỉ /api/* chạy code Worker trước (run_worker_first). Hono gắn secureHeaders cho mọi /api, requireAuth + rateLimit cho mọi đường dẫn trừ /api/health và /api/webhooks/*.",
+      "sources": [
+        {
+          "path": "wrangler.jsonc",
+          "line": 3,
+          "end_line": 11,
+          "label": "assets + run_worker_first"
+        },
+        {
+          "path": "src/worker/index.ts",
+          "line": 1,
+          "end_line": 12,
+          "label": "fetch + scheduled"
+        },
+        {
+          "path": "src/worker/app.ts",
+          "line": 15,
+          "end_line": 37,
+          "label": "Hono app"
+        }
+      ],
+      "pos": [
+        480,
+        310
+      ]
+    },
+    {
+      "id": "api_auth",
+      "type": "security",
+      "label": "requireAuth + rateLimit",
+      "sublabel": "JWT → userId; 5 hoặc 60 lần/phút",
+      "explanation": "Đọc Bearer token, gọi Supabase auth.getUser bằng client service role; email phải đã xác nhận và thuộc @ticketbox.vn. Gắn userId, email vào context (không bao giờ lấy từ body). Rate limit theo email: ORDER_LIMITER 5/phút cho /api/orders, API_LIMITER 60/phút cho phần còn lại.",
+      "sources": [
+        {
+          "path": "src/worker/middleware/auth.ts",
+          "line": 35,
+          "end_line": 67,
+          "label": "requireAuth"
+        },
+        {
+          "path": "src/worker/middleware/rate-limit.ts",
+          "line": 19,
+          "end_line": 56,
+          "label": "rateLimit"
+        },
+        {
+          "path": "wrangler.jsonc",
+          "line": 14,
+          "end_line": 25,
+          "label": "binding rate limit"
+        }
+      ],
+      "pos": [
+        456,
+        440
+      ]
+    },
+    {
+      "id": "orders_api",
+      "type": "backend",
+      "label": "/api/orders",
+      "sublabel": "đặt đơn, hủy đơn của mình",
+      "drilldowns": [
+        {
+          "href": "order-payment.sequence.html",
+          "label": "Luồng đặt đơn và thanh toán",
+          "diagram_type": "sequence"
+        },
+        {
+          "href": "order.lifecycle.html",
+          "label": "Vòng đời đơn hàng",
+          "diagram_type": "lifecycle"
+        }
+      ],
+      "sources": [
+        {
+          "path": "src/worker/routes/orders.ts",
+          "line": 27,
+          "end_line": 47,
+          "label": "route"
+        },
+        {
+          "path": "src/worker/services/orders.ts",
+          "line": 18,
+          "end_line": 52,
+          "label": "create_order, cancel_order"
+        }
+      ],
+      "pos": [
+        492,
+        570
+      ]
+    },
+    {
+      "id": "admin_api",
+      "type": "backend",
+      "label": "/api/admin/*",
+      "sublabel": "requireAdmin: profiles.role",
+      "explanation": "Publish, chốt sớm, Cơm đã tới; admin hủy đơn; gán, hoàn tay hoặc bỏ qua giao dịch chưa khớp; Ghi nhận hoặc Bỏ qua giao dịch nghi trùng (admin id lấy từ JWT); đánh dấu Đã hoàn. Role đọc lại từ profiles ở mỗi request.",
+      "sources": [
+        {
+          "path": "src/worker/middleware/admin.ts",
+          "line": 7,
+          "end_line": 35,
+          "label": "requireAdmin"
+        },
+        {
+          "path": "src/worker/routes/admin.ts",
+          "line": 82,
+          "end_line": 182,
+          "label": "các route admin"
+        }
+      ],
+      "pos": [
+        250,
+        570
+      ]
+    },
+    {
+      "id": "webhook_api",
+      "type": "security",
+      "label": "/api/webhooks/sepay",
+      "sublabel": "HMAC-SHA256 trên raw body",
+      "href": "order-payment.sequence.html",
+      "explanation": "Không đăng nhập, không rate limit. Thứ tự: thiếu secret → 500; body > 64KB → 413; timestamp lệch > 1 giờ hoặc sai chữ ký → 401; sai dạng → 400; Gửi thử, tiền ra hoặc TK khác → 200 bỏ qua; chưa có TK quán → 503; còn lại gọi apply_bank_transaction, lỗi DB → 500 để SePay gửi lại.",
+      "sources": [
+        {
+          "path": "src/worker/routes/webhooks.ts",
+          "line": 74,
+          "end_line": 133,
+          "label": "webhook"
+        },
+        {
+          "path": "src/worker/lib/sepay-signature.ts",
+          "line": 1,
+          "end_line": 26,
+          "label": "timestamp"
+        },
+        {
+          "path": "src/worker/lib/sepay-signature.ts",
+          "line": 69,
+          "end_line": 83,
+          "label": "verify HMAC"
+        }
+      ],
+      "pos": [
+        943,
+        310
+      ]
+    },
+    {
+      "id": "cron",
+      "type": "backend",
+      "label": "scheduled() cron */5",
+      "sublabel": "6 bước; đối soát mỗi 15 phút",
+      "href": "cron.workflow.html",
+      "sources": [
+        {
+          "path": "wrangler.jsonc",
+          "line": 12,
+          "end_line": 13,
+          "label": "lịch cron"
+        },
+        {
+          "path": "src/worker/services/scheduled.ts",
+          "line": 12,
+          "end_line": 68,
+          "label": "runScheduledJobs"
+        }
+      ],
+      "pos": [
+        720,
+        570
+      ]
+    },
+    {
+      "id": "sb_auth",
+      "type": "security",
+      "label": "Supabase Auth",
+      "sublabel": "Google provider, PKCE",
+      "sources": [
+        {
+          "path": "src/client/lib/supabase.ts",
+          "line": 24,
+          "end_line": 32,
+          "label": "AuthClient PKCE"
+        },
+        {
+          "path": "src/client/lib/auth.ts",
+          "line": 5,
+          "end_line": 20,
+          "label": "signInWithOAuth"
+        }
+      ],
+      "pos": [
+        40,
+        760
+      ]
+    },
+    {
+      "id": "pg_tables",
+      "type": "database",
+      "label": "Postgres: bảng + RLS",
+      "sublabel": "11 bảng public",
+      "href": "database.erd.html",
+      "explanation": "anon chỉ đọc menu đã publish từ hôm nay trở đi, món của menu đó và vài cột công khai của settings. authenticated đọc đơn, dòng hoàn của mình; admin đọc tất cả. Ghi trực tiếp chỉ có: người dùng sửa 3 cột TK nhận hoàn trong profiles; admin sửa dishes, daily_menus (tạo/xoá nháp), daily_menu_items (giá, suất, bật/tắt, thứ tự), settings, giới hạn bằng quyền theo cột và trigger.",
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 548,
+          "end_line": 605,
+          "label": "RLS"
+        },
+        {
+          "path": "supabase/migrations/004_public_menu.sql",
+          "line": 1,
+          "end_line": 25,
+          "label": "anon đọc menu"
+        },
+        {
+          "path": "supabase/migrations/008_admin_guards.sql",
+          "line": 16,
+          "end_line": 30,
+          "label": "quyền theo cột của admin"
+        }
+      ],
+      "pos": [
+        486,
+        910
+      ]
+    },
+    {
+      "id": "pg_rpc",
+      "type": "backend",
+      "label": "Hàm RPC nghiệp vụ",
+      "sublabel": "security definer, chỉ service_role",
+      "href": "order.lifecycle.html",
+      "explanation": "Giá, giữ suất, hủy, hết hạn, khớp tiền, hoàn tiền và claim của cron đều nằm trong hàm database. Mỗi hàm revoke execute khỏi public, anon, authenticated và chỉ grant cho service_role (trừ is_admin cho RLS).",
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 607,
+          "end_line": 613,
+          "label": "quyền gọi hàm"
+        },
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 259,
+          "end_line": 277,
+          "label": "hàm cron"
+        },
+        {
+          "path": "supabase/migrations/014_suspect_transactions.sql",
+          "line": 202,
+          "end_line": 212,
+          "label": "hàm nghi trùng"
+        }
+      ],
+      "pos": [
+        480,
+        760
+      ]
+    },
+    {
+      "id": "realtime",
+      "type": "messagebus",
+      "label": "Supabase Realtime",
+      "sublabel": "orders, refunds, bank_*",
+      "explanation": "Publication supabase_realtime gồm orders (001), refunds và bank_transactions (012), bank_transaction_suspects (014). Trang thanh toán nghe đúng một đơn; trang admin /admin/orders nghe cả bốn bảng. RLS vẫn áp dụng.",
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 616,
+          "end_line": 619,
+          "label": "orders"
+        },
+        {
+          "path": "supabase/migrations/012_admin_operations.sql",
+          "line": 145,
+          "end_line": 145,
+          "label": "refunds, bank_transactions"
+        },
+        {
+          "path": "src/client/lib/supabase.ts",
+          "line": 90,
+          "end_line": 136,
+          "label": "watchTableChanges"
+        }
+      ],
+      "pos": [
+        250,
+        760
+      ]
+    },
+    {
+      "id": "google",
+      "type": "external",
+      "label": "Google OAuth",
+      "sublabel": "hd=ticketbox.vn (gợi ý)",
+      "sources": [
+        {
+          "path": "src/client/lib/auth.ts",
+          "line": 5,
+          "end_line": 20,
+          "label": "provider google"
+        }
+      ],
+      "pos": [
+        43,
+        1050
+      ]
+    },
+    {
+      "id": "vietqr",
+      "type": "external",
+      "label": "VietQR Quick Link",
+      "sublabel": "img.vietqr.io",
+      "sources": [
+        {
+          "path": "src/client/lib/payments/vietqr.ts",
+          "line": 1,
+          "end_line": 35,
+          "label": "vietQrUrl"
+        },
+        {
+          "path": "src/client/components/order/usePayPage.ts",
+          "line": 80,
+          "end_line": 93,
+          "label": "QR số còn thiếu"
+        }
+      ],
+      "pos": [
+        290,
+        170
+      ]
+    },
+    {
+      "id": "sepay",
+      "type": "external",
+      "label": "Ngân hàng + SePay",
+      "sublabel": "webhook + User API",
+      "sources": [
+        {
+          "path": "docs/PLAN.md",
+          "line": 153,
+          "end_line": 162,
+          "label": "Ngân hàng → SePay → webhook"
+        },
+        {
+          "path": "src/worker/lib/sepay-api.ts",
+          "line": 5,
+          "end_line": 9,
+          "label": "User API"
+        },
+        {
+          "path": "src/client/lib/payments/transfer-content.ts",
+          "line": 1,
+          "end_line": 13,
+          "label": "nội dung CK"
+        }
+      ],
+      "explanation": "Người đặt chuyển khoản vào TK ngân hàng của quán; SePay theo dõi TK đó, gửi webhook tiền vào (ký HMAC) và cho cron đọc giao dịch qua User API. VietinBank cần nội dung bắt đầu bằng SEVQR.",
+      "pos": [
+        960,
+        170
+      ]
+    },
+    {
+      "id": "discord",
+      "type": "external",
+      "label": "Discord",
+      "sublabel": "#com-trua, #com-admin (tuỳ chọn)",
+      "explanation": "Gửi bằng webhook, allowed_mentions.parse = [], timeout 8 giây, không bao giờ ném lỗi. Thiếu DISCORD_WEBHOOK_PUBLIC/ADMIN thì bỏ qua; ở API thì chạy nền bằng waitUntil sau khi đã trả lời.",
+      "sources": [
+        {
+          "path": "src/worker/services/discord.ts",
+          "line": 1,
+          "end_line": 44,
+          "label": "postToDiscord"
+        },
+        {
+          "path": "src/worker/env.d.ts",
+          "line": 1,
+          "end_line": 13,
+          "label": "biến tuỳ chọn"
+        },
+        {
+          "path": "src/worker/lib/background.ts",
+          "line": 3,
+          "end_line": 14,
+          "label": "waitUntil"
+        }
+      ],
+      "pos": [
+        960,
+        760
+      ]
+    },
+    {
+      "id": "workers_builds",
+      "type": "cloud",
+      "label": "Workers Builds",
+      "sublabel": "push main → build + deploy",
+      "explanation": "Theo CLAUDE.md và PLAN Phase 1: repo GitHub nối với Cloudflare Workers Builds, push lên main tự build và deploy. Cấu hình nằm ở Cloudflare dashboard, không có file riêng trong repo ngoài wrangler.jsonc.",
+      "sources": [
+        {
+          "path": "CLAUDE.md",
+          "line": 23,
+          "end_line": 23,
+          "label": "push main tự deploy"
+        },
+        {
+          "path": "docs/PLAN.md",
+          "line": 783,
+          "end_line": 787,
+          "label": "Phase 1: Workers Builds"
+        }
+      ],
+      "pos": [
+        530,
+        170
+      ]
+    },
+    {
+      "id": "gh_backup",
+      "type": "backend",
+      "label": "GitHub Actions db-backup",
+      "sublabel": "hằng đêm 00:00 giờ VN",
+      "explanation": "supabase db dump schema + data bằng SUPABASE_DB_URL, nén rồi mã hoá gpg AES256, lưu artifact 30 ngày. Thiếu secret thì cảnh báo và bỏ qua.",
+      "sources": [
+        {
+          "path": ".github/workflows/db-backup.yml",
+          "line": 1,
+          "end_line": 13,
+          "label": "lịch + mục đích"
+        },
+        {
+          "path": ".github/workflows/db-backup.yml",
+          "line": 59,
+          "end_line": 82,
+          "label": "dump, mã hoá, lưu"
+        }
+      ],
+      "pos": [
+        465,
+        1050
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Cloudflare Worker com-trua",
+      "wraps": [
+        "worker_fetch",
+        "api_auth",
+        "orders_api",
+        "admin_api",
+        "webhook_api",
+        "cron"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Supabase com-trua",
+      "wraps": [
+        "sb_auth",
+        "pg_tables",
+        "pg_rpc",
+        "realtime"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "use-app",
+      "from": "employee",
+      "to": "spa",
+      "label": "dùng app",
+      "variant": "emphasis"
+    },
+    {
+      "id": "spa-worker",
+      "from": "spa",
+      "to": "worker_fetch",
+      "label": "HTTPS: tải SPA, POST /api",
+      "variant": "emphasis"
+    },
+    {
+      "id": "worker-auth",
+      "from": "worker_fetch",
+      "to": "api_auth",
+      "label": "/api/* cần JWT"
+    },
+    {
+      "id": "auth-getuser",
+      "from": "api_auth",
+      "to": "sb_auth",
+      "label": "auth.getUser(token)",
+      "variant": "security"
+    },
+    {
+      "id": "auth-orders",
+      "from": "api_auth",
+      "to": "orders_api",
+      "label": "userId từ JWT"
+    },
+    {
+      "id": "auth-admin",
+      "from": "api_auth",
+      "to": "admin_api",
+      "label": "rồi kiểm tra role"
+    },
+    {
+      "id": "orders-rpc",
+      "from": "orders_api",
+      "to": "pg_rpc",
+      "label": "create_order, cancel_order",
+      "variant": "emphasis"
+    },
+    {
+      "id": "admin-rpc",
+      "from": "admin_api",
+      "to": "pg_rpc",
+      "label": "publish, hủy, gán GD, hoàn"
+    },
+    {
+      "id": "webhook-rpc",
+      "from": "webhook_api",
+      "to": "pg_rpc",
+      "label": "apply_bank_transaction",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cron-rpc",
+      "from": "cron",
+      "to": "pg_rpc",
+      "label": "expire, chốt, claim_*, đối soát"
+    },
+    {
+      "id": "rpc-tables",
+      "from": "pg_rpc",
+      "to": "pg_tables",
+      "label": "ghi đơn, giữ suất, khớp tiền"
+    },
+    {
+      "id": "spa-read",
+      "from": "spa",
+      "to": "pg_tables",
+      "label": "qua RLS: đọc, ghi vài cột",
+      "variant": "security"
+    },
+    {
+      "id": "spa-login",
+      "from": "spa",
+      "to": "sb_auth",
+      "label": "đăng nhập (PKCE)",
+      "variant": "security"
+    },
+    {
+      "id": "auth-google",
+      "from": "sb_auth",
+      "to": "google",
+      "label": "OAuth",
+      "variant": "security"
+    },
+    {
+      "id": "tables-realtime",
+      "from": "pg_tables",
+      "to": "realtime",
+      "label": "publication",
+      "variant": "dashed"
+    },
+    {
+      "id": "realtime-spa",
+      "from": "realtime",
+      "to": "spa",
+      "label": "postgres_changes",
+      "variant": "dashed"
+    },
+    {
+      "id": "spa-qr",
+      "from": "spa",
+      "to": "vietqr",
+      "label": "tải ảnh QR"
+    },
+    {
+      "id": "pay-transfer",
+      "from": "employee",
+      "to": "sepay",
+      "label": "chuyển khoản (quét QR)"
+    },
+    {
+      "id": "sepay-webhook",
+      "from": "sepay",
+      "to": "webhook_api",
+      "label": "webhook ký HMAC",
+      "variant": "security"
+    },
+    {
+      "id": "cron-sepay",
+      "from": "cron",
+      "to": "sepay",
+      "label": "GET giao dịch, mỗi 15 phút"
+    },
+    {
+      "id": "webhook-discord",
+      "from": "webhook_api",
+      "to": "discord",
+      "label": "báo tiền vào",
+      "variant": "dashed"
+    },
+    {
+      "id": "admin-discord",
+      "from": "admin_api",
+      "to": "discord",
+      "label": "mâm mở, cơm tới",
+      "variant": "dashed"
+    },
+    {
+      "id": "cron-discord",
+      "from": "cron",
+      "to": "discord",
+      "label": "chốt, nhắc, hoàn, đối soát",
+      "variant": "dashed"
+    },
+    {
+      "id": "deploy",
+      "from": "workers_builds",
+      "to": "worker_fetch",
+      "label": "deploy Worker + assets"
+    },
+    {
+      "id": "backup-dump",
+      "from": "gh_backup",
+      "to": "pg_tables",
+      "label": "db dump (SUPABASE_DB_URL)",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Ranh giới tin cậy",
+      "items": [
+        "Trình duyệt chỉ có publishable key: mọi đọc, ghi trực tiếp đều qua RLS; mọi hàm RPC bị thu quyền khỏi anon và authenticated.",
+        "Đặt, hủy đơn và thao tác admin có hiệu ứng phụ đi qua Worker; Worker dùng secret key (bỏ qua RLS) và lấy user_id từ JWT đã verify.",
+        "Ngoại lệ ghi trực tiếp: người dùng sửa 3 cột TK nhận hoàn của mình; admin sửa món, menu nháp, món trong menu, Cài đặt (quyền theo cột + trigger)."
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Tiền vào",
+      "items": [
+        "Webhook SePay và cron đối soát cùng gọi apply_bank_transaction: chống trùng theo sepay_id, nghi trùng khác nguồn thì lưu riêng, không cộng tiền.",
+        "Trang thanh toán nhận thay đổi qua Realtime và vẫn hỏi lại mỗi 5 giây."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Không có trong Worker",
+      "items": [
+        "Không có API menu: trang Mâm hôm nay đọc thẳng Supabase bằng anon (menu đã publish từ hôm nay, cột Cài đặt công khai).",
+        "/api/health là route công khai duy nhất ngoài webhook."
+      ]
+    }
+  ]
+}

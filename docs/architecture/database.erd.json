@@ -1,0 +1,932 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "Cơ sở dữ liệu Cơm Trưa (schema public sau migration 014)",
+    "output": "database.erd.html",
+    "quality_profile": "standard",
+    "repository": {
+      "url": "https://github.com/BaoCode0202/com-trua.git",
+      "revision": "683bb3b193d43e178e11a4fef135c32904e397bd"
+    },
+    "views": [
+      {
+        "id": "order-core",
+        "label": "Đơn và món",
+        "focus": [
+          "orders",
+          "order_items",
+          "daily_menus",
+          "daily_menu_items",
+          "dishes",
+          "profiles"
+        ],
+        "note": "Đơn trỏ về người đặt và menu ngày; dòng đơn chụp lại tên, giá món lúc đặt."
+      },
+      {
+        "id": "money",
+        "label": "Tiền vào và hoàn tiền",
+        "focus": [
+          "bank_transactions",
+          "bank_transaction_suspects",
+          "sepay_foreign_alerts",
+          "refunds",
+          "orders"
+        ],
+        "note": "Giao dịch SePay khớp vào đơn; dòng hoàn trỏ về đơn, giao dịch và người nhận."
+      }
+    ],
+    "legend": {
+      "entries": {
+        "pk": {
+          "label": "Khoá chính"
+        },
+        "fk": {
+          "label": "Khoá ngoại"
+        },
+        "uk": {
+          "label": "Duy nhất"
+        },
+        "one": {
+          "label": "Một"
+        },
+        "many": {
+          "label": "Nhiều"
+        },
+        "optional": {
+          "label": "Có thể không có"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "entities": [
+    {
+      "id": "settings",
+      "label": "settings",
+      "tag": "Cài đặt và hồ sơ",
+      "row": 0,
+      "col": 0,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 47,
+          "end_line": 64,
+          "label": "bảng settings"
+        },
+        {
+          "path": "supabase/migrations/003_service_fee.sql",
+          "line": 8,
+          "end_line": 8,
+          "label": "service_fee"
+        },
+        {
+          "path": "supabase/migrations/008_admin_guards.sql",
+          "line": 142,
+          "end_line": 157,
+          "label": "CHECK Cài đặt"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "boolean｜luôn true: đúng 1 dòng",
+          "key": "pk"
+        },
+        {
+          "name": "is_open",
+          "type": "boolean｜công tắc nhận đơn"
+        },
+        {
+          "name": "cutoff_time",
+          "type": "time｜giờ chốt, mặc định 10:00"
+        },
+        {
+          "name": "payment_window",
+          "type": "interval｜hạn trả, 5–60 phút"
+        },
+        {
+          "name": "max_qty_per_order",
+          "type": "int"
+        },
+        {
+          "name": "max_orders_per_day",
+          "type": "int"
+        },
+        {
+          "name": "delivery_place",
+          "type": "text"
+        },
+        {
+          "name": "delivery_time",
+          "type": "time"
+        },
+        {
+          "name": "bank_code",
+          "type": "text｜BIN TK nhận tiền (QR)"
+        },
+        {
+          "name": "bank_account_no",
+          "type": "text｜webhook so với số này"
+        },
+        {
+          "name": "bank_account_name",
+          "type": "text"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "service_fee",
+          "type": "int｜phí mỗi đơn (003)"
+        }
+      ]
+    },
+    {
+      "id": "profiles",
+      "label": "profiles",
+      "tag": "Cài đặt và hồ sơ",
+      "row": 0,
+      "col": 1,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 31,
+          "end_line": 44,
+          "label": "bảng profiles"
+        },
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 197,
+          "end_line": 217,
+          "label": "handle_new_user"
+        },
+        {
+          "path": "supabase/migrations/011_refund_account_checks.sql",
+          "line": 15,
+          "end_line": 26,
+          "label": "CHECK TK nhận hoàn"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid｜= auth.users.id, xoá theo",
+          "key": "pk"
+        },
+        {
+          "name": "email",
+          "type": "text｜chỉ @ticketbox.vn",
+          "key": "uk"
+        },
+        {
+          "name": "full_name",
+          "type": "text"
+        },
+        {
+          "name": "role",
+          "type": "user_role｜user / admin"
+        },
+        {
+          "name": "refund_bank_code",
+          "type": "text｜BIN 6 số"
+        },
+        {
+          "name": "refund_account_no",
+          "type": "text｜4–20 chữ số"
+        },
+        {
+          "name": "refund_account_name",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    },
+    {
+      "id": "refunds",
+      "label": "refunds",
+      "tag": "Hoàn tiền",
+      "row": 0,
+      "col": 2,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 161,
+          "end_line": 179,
+          "label": "bảng refunds"
+        },
+        {
+          "path": "supabase/migrations/012_admin_operations.sql",
+          "line": 110,
+          "end_line": 120,
+          "label": "CHECK hoàn tay"
+        },
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 62,
+          "end_line": 63,
+          "label": "notified_at"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint identity",
+          "key": "pk"
+        },
+        {
+          "name": "order_id",
+          "type": "uuid｜null với hoàn tay",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "bank_transaction_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "bank_transactions.sepay_id"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "profiles.id"
+        },
+        {
+          "name": "amount",
+          "type": "int｜> 0"
+        },
+        {
+          "name": "reason",
+          "type": "refund_reason｜user_cancel, admin_cancel, …"
+        },
+        {
+          "name": "status",
+          "type": "refund_status｜pending → done"
+        },
+        {
+          "name": "to_bank_code",
+          "type": "text｜chụp lại lúc tạo"
+        },
+        {
+          "name": "to_account_no",
+          "type": "text"
+        },
+        {
+          "name": "to_account_name",
+          "type": "text"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "done_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "notified_at",
+          "type": "timestamptz｜cron đã báo (013)"
+        }
+      ]
+    },
+    {
+      "id": "daily_menus",
+      "label": "daily_menus",
+      "tag": "Menu",
+      "row": 1,
+      "col": 0,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 79,
+          "end_line": 91,
+          "label": "bảng daily_menus"
+        },
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 26,
+          "end_line": 27,
+          "label": "cột claim của cron"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint identity",
+          "key": "pk"
+        },
+        {
+          "name": "menu_date",
+          "type": "date",
+          "key": "uk"
+        },
+        {
+          "name": "status",
+          "type": "menu_status｜draft / published / closed"
+        },
+        {
+          "name": "closes_at",
+          "type": "timestamptz｜ngày + giờ chốt (giờ VN)"
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "delivered_at",
+          "type": "timestamptz｜Cơm đã tới"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "reminder_sent_at",
+          "type": "timestamptz｜đã nhắc chốt (013)"
+        },
+        {
+          "name": "closing_announced_at",
+          "type": "timestamptz｜đã báo chốt (013)"
+        }
+      ]
+    },
+    {
+      "id": "orders",
+      "label": "orders",
+      "tag": "Đơn hàng",
+      "row": 1,
+      "col": 1,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 107,
+          "end_line": 131,
+          "label": "bảng orders + index"
+        },
+        {
+          "path": "supabase/migrations/003_service_fee.sql",
+          "line": 9,
+          "end_line": 9,
+          "label": "service_fee"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "key": "pk"
+        },
+        {
+          "name": "code",
+          "type": "text｜CM + 6 ký tự, nội dung CK",
+          "key": "uk"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "key": "fk",
+          "references": "profiles.id"
+        },
+        {
+          "name": "menu_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "daily_menus.id"
+        },
+        {
+          "name": "status",
+          "type": "order_status｜pending_payment, paid, …"
+        },
+        {
+          "name": "total",
+          "type": "int｜tiền món + phí"
+        },
+        {
+          "name": "paid_amount",
+          "type": "int"
+        },
+        {
+          "name": "note",
+          "type": "text"
+        },
+        {
+          "name": "idempotency_key",
+          "type": "text｜unique cùng user_id"
+        },
+        {
+          "name": "payment_expires_at",
+          "type": "timestamptz｜≤ closes_at"
+        },
+        {
+          "name": "paid_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "cancelled_by",
+          "type": "text｜user / admin / system"
+        },
+        {
+          "name": "cancel_note",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "service_fee",
+          "type": "int｜phí chụp lúc đặt (003)"
+        }
+      ]
+    },
+    {
+      "id": "bank_transactions",
+      "label": "bank_transactions",
+      "tag": "Thanh toán SePay",
+      "row": 1,
+      "col": 2,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 143,
+          "end_line": 158,
+          "label": "bảng bank_transactions"
+        },
+        {
+          "path": "supabase/migrations/012_admin_operations.sql",
+          "line": 77,
+          "end_line": 80,
+          "label": "admin_note"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "sepay_id",
+          "type": "bigint｜id SePay; âm = giả lập",
+          "key": "pk"
+        },
+        {
+          "name": "order_id",
+          "type": "uuid｜null khi chưa khớp",
+          "key": "fk",
+          "references": "orders.id"
+        },
+        {
+          "name": "code",
+          "type": "text｜mã đơn đoán được"
+        },
+        {
+          "name": "content",
+          "type": "text"
+        },
+        {
+          "name": "amount",
+          "type": "int"
+        },
+        {
+          "name": "transaction_date",
+          "type": "timestamptz｜giờ ngân hàng"
+        },
+        {
+          "name": "reference_code",
+          "type": "text"
+        },
+        {
+          "name": "match_status",
+          "type": "text｜matched, no_order, ignored, …"
+        },
+        {
+          "name": "raw",
+          "type": "jsonb｜payload gốc"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "admin_note",
+          "type": "text｜lý do bỏ qua (012)"
+        }
+      ]
+    },
+    {
+      "id": "daily_menu_items",
+      "label": "daily_menu_items",
+      "tag": "Menu",
+      "row": 2,
+      "col": 0,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 93,
+          "end_line": 104,
+          "label": "bảng daily_menu_items"
+        },
+        {
+          "path": "supabase/migrations/008_admin_guards.sql",
+          "line": 21,
+          "end_line": 24,
+          "label": "quyền theo cột"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint identity",
+          "key": "pk"
+        },
+        {
+          "name": "menu_id",
+          "type": "bigint｜xoá theo menu",
+          "key": "fk",
+          "references": "daily_menus.id"
+        },
+        {
+          "name": "dish_id",
+          "type": "bigint",
+          "key": "fk",
+          "references": "dishes.id"
+        },
+        {
+          "name": "price",
+          "type": "int｜giá riêng của ngày"
+        },
+        {
+          "name": "quota",
+          "type": "int｜null = không giới hạn"
+        },
+        {
+          "name": "taken",
+          "type": "int｜suất đang giữ"
+        },
+        {
+          "name": "is_available",
+          "type": "boolean"
+        },
+        {
+          "name": "sort",
+          "type": "int"
+        }
+      ]
+    },
+    {
+      "id": "order_items",
+      "label": "order_items",
+      "tag": "Đơn hàng",
+      "row": 2,
+      "col": 1,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 133,
+          "end_line": 140,
+          "label": "bảng order_items"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "order_id",
+          "type": "uuid｜xoá theo đơn",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "orders.id"
+        },
+        {
+          "name": "menu_item_id",
+          "type": "bigint",
+          "key": [
+            "pk",
+            "fk"
+          ],
+          "references": "daily_menu_items.id"
+        },
+        {
+          "name": "dish_name",
+          "type": "text｜snapshot tên lúc đặt"
+        },
+        {
+          "name": "unit_price",
+          "type": "int｜snapshot giá lúc đặt"
+        },
+        {
+          "name": "qty",
+          "type": "int｜> 0"
+        }
+      ]
+    },
+    {
+      "id": "bank_transaction_suspects",
+      "label": "bank_transaction_suspects",
+      "tag": "Thanh toán SePay",
+      "row": 2,
+      "col": 2,
+      "sources": [
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 93,
+          "end_line": 105,
+          "label": "bảng nghi trùng"
+        },
+        {
+          "path": "supabase/migrations/014_suspect_transactions.sql",
+          "line": 16,
+          "end_line": 37,
+          "label": "cột xử lý + FK"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "sepay_id",
+          "type": "bigint",
+          "key": "pk"
+        },
+        {
+          "name": "source",
+          "type": "text｜webhook / reconcile"
+        },
+        {
+          "name": "suspected_of",
+          "type": "bigint｜GD đã ghi giống nó",
+          "key": "fk",
+          "references": "bank_transactions.sepay_id"
+        },
+        {
+          "name": "raw",
+          "type": "jsonb"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "resolution",
+          "type": "text｜accepted / dismissed"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "admin_note",
+          "type": "text"
+        },
+        {
+          "name": "resolved_by",
+          "type": "uuid｜admin đã bấm",
+          "key": "fk",
+          "references": "profiles.id"
+        }
+      ]
+    },
+    {
+      "id": "dishes",
+      "label": "dishes",
+      "tag": "Menu",
+      "row": 3,
+      "col": 0,
+      "sources": [
+        {
+          "path": "supabase/migrations/001_init.sql",
+          "line": 67,
+          "end_line": 76,
+          "label": "bảng dishes"
+        },
+        {
+          "path": "supabase/migrations/002_dish_tag.sql",
+          "line": 5,
+          "end_line": 6,
+          "label": "tag"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "id",
+          "type": "bigint identity",
+          "key": "pk"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "default_price",
+          "type": "int｜> 0"
+        },
+        {
+          "name": "is_archived",
+          "type": "boolean｜lưu trữ thay vì xoá"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        },
+        {
+          "name": "tag",
+          "type": "text｜nhãn tuỳ chọn (002)"
+        }
+      ]
+    },
+    {
+      "id": "sepay_foreign_alerts",
+      "label": "sepay_foreign_alerts",
+      "tag": "Thanh toán SePay",
+      "row": 3,
+      "col": 2,
+      "sources": [
+        {
+          "path": "supabase/migrations/013_cron_jobs.sql",
+          "line": 218,
+          "end_line": 236,
+          "label": "bảng cảnh báo nhầm TK"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "sepay_id",
+          "type": "bigint｜chỉ lưu id đã cảnh báo",
+          "key": "pk"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "menu-item-menu",
+      "from": "daily_menu_items",
+      "to": "daily_menus",
+      "label": "menu_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    },
+    {
+      "id": "menu-item-dish",
+      "from": "daily_menu_items",
+      "to": "dishes",
+      "label": "dish_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    },
+    {
+      "id": "order-profile",
+      "from": "orders",
+      "to": "profiles",
+      "label": "user_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    },
+    {
+      "id": "order-menu",
+      "from": "orders",
+      "to": "daily_menus",
+      "label": "menu_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "identifying": false
+    },
+    {
+      "id": "order-item-order",
+      "from": "order_items",
+      "to": "orders",
+      "label": "order_id",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "order-item-menu-item",
+      "from": "order_items",
+      "to": "daily_menu_items",
+      "label": "menu_item_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one"
+    },
+    {
+      "id": "bank-tx-order",
+      "from": "bank_transactions",
+      "to": "orders",
+      "label": "order_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "refund-order",
+      "from": "refunds",
+      "to": "orders",
+      "label": "order_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "refund-bank-tx",
+      "from": "refunds",
+      "to": "bank_transactions",
+      "label": "bank_transaction_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "refund-profile",
+      "from": "refunds",
+      "to": "profiles",
+      "label": "user_id",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "suspect-bank-tx",
+      "from": "bank_transaction_suspects",
+      "to": "bank_transactions",
+      "label": "suspected_of",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    },
+    {
+      "id": "suspect-profile",
+      "from": "bank_transaction_suspects",
+      "to": "profiles",
+      "label": "resolved_by",
+      "fromCardinality": "many",
+      "fromOptional": true,
+      "toCardinality": "one",
+      "toOptional": true,
+      "identifying": false
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Ràng buộc quan trọng",
+      "items": [
+        "orders: mỗi người tối đa một đơn pending_payment (unique index one_pending_order_per_user); unique (user_id, idempotency_key) chống bấm đúp.",
+        "daily_menu_items: unique (menu_id, dish_id); CHECK taken ≤ quota nên database tự chặn bán quá suất.",
+        "profiles: ba cột nhận hoàn điền đủ cả ba hoặc để trống cả ba (011); settings có CHECK cho hạn trả, giới hạn, phí, TK nhận tiền (008)."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Ai được ghi bảng nào",
+      "items": [
+        "orders, order_items, bank_transactions, bank_transaction_suspects, refunds, sepay_foreign_alerts: chỉ hàm RPC chạy bằng service role (Worker) hoặc trigger trong database.",
+        "Admin ghi thẳng bằng supabase-js qua RLS is_admin() và quyền theo cột: dishes, daily_menus (chỉ tạo nháp, xoá nháp), daily_menu_items (giá, suất, bật/tắt, thứ tự), settings (chỉ sửa).",
+        "Người dùng chỉ sửa ba cột TK nhận hoàn của chính mình trong profiles; trigger điền TK đó vào các dòng hoàn còn chờ (011)."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Ngoài sơ đồ",
+      "items": [
+        "profiles.id tham chiếu auth.users (schema auth của Supabase), không nằm trong public.",
+        "View menu_item_summary: tổng suất theo món của đơn đã trả (001); Worker đọc trực tiếp orders + order_items cho bảng gửi quán.",
+        "Realtime phát thay đổi của orders, refunds, bank_transactions, bank_transaction_suspects (001, 012, 014)."
+      ]
+    }
+  ]
+}

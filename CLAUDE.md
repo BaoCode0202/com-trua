@@ -3,6 +3,7 @@
 Web đặt cơm trưa nội bộ cho nhân viên Ticketbox (~10+ đơn/ngày). Chủ dự án: Baro.
 Repo `com-trua` · Supabase project `com-trua` · Worker `com-trua` · app: https://com-trua.comnhaminh.workers.dev (một môi trường duy nhất).
 **Đọc `docs/PLAN.md` trước khi làm bất cứ việc gì.** Làm lần lượt theo Phase ở mục 17 của PLAN.
+**Sơ đồ kiến trúc vẽ theo code** (Archify): `docs/architecture/README.md` — hệ thống, luồng đặt và trả tiền, vòng đời đơn, cron, ERD. Xem ở đây trước khi lần code; PLAN lệch với code thì tin code. Đổi luồng chính hoặc schema thì vẽ lại theo README đó.
 
 ## Stack
 
