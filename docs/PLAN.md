@@ -883,6 +883,13 @@ Cách thử phần đối soát (Baro duyệt 28/11/2026): **không** xoá dòng
 
 Lần thử này cũng cho biết id của SePay API có trùng id của webhook không. Nếu khác, cron chỉ ghi log "nghi trùng" chứ không ghi đè.
 
+**Đã kiểm chứng bằng tiền thật ngày 30/11/2026** (VietinBank cá nhân):
+
+- Đơn `CMAS2LQT` 49.000đ: webhook ghi vào app 2 giây sau khi ngân hàng ghi nhận, khớp đúng đơn.
+- Khoản 2.000đ chuyển thử trước khi có webhook được cron đối soát lúc 08:30 tự bù (`no_order`, nguồn `reconcile`), đúng tiêu chí "Xong khi" phần đối soát.
+- Cùng lượt đó, khoản 49.000đ không bị ghi lần hai và không sinh dòng nghi trùng: **id của SePay API trùng id của webhook**.
+- Nội dung VietinBank đẩy về có dạng `<mã ngân hàng> SEVQR CMxxxxxx FT…`: ngân hàng tự chèn mã của nó trước và sau, mã đơn vẫn được tách đúng.
+
 ### Phase 10 — Hoàn thiện & go-live
 
 - [x] Devtools guard, error boundary, trang 404, kiểm tra trợ năng (bàn phím, `aria-label`, tương phản).
@@ -899,6 +906,9 @@ Lần thử này cũng cho biết id của SePay API có trùng id của webhook
   - Còn lại chủ yếu là react-dom (~62 kB), auth-js (~30 kB), react-router (~29 kB), base-ui (~17 kB). Muốn xuống 150 kB phải đổi thư viện nền, nên chưa làm; Baro quyết có nới ngân sách không.
 - [x] Giao dịch nghi trùng xử lý trong app (migration 014, Baro duyệt 29/11/2026): "Ghi nhận" và "Bỏ qua" đều bắt buộc lý do, và lưu admin đã bấm (review Phase 10).
 - [ ] Chạy thử 2–3 người với tiền thật số nhỏ, thử 2–3 app ngân hàng khác nhau (nội dung CK không bị cắt).
+  - 30/11/2026: Baro đã trả thành công một đơn thật qua VietinBank (xem Phase 9).
+  - Đăng nhập Google đang ở chế độ Testing, chỉ test user vào được. Baro chọn **Publish app** (30/11/2026); trang `/privacy` đã thêm cho Branding.
+  - Còn phải làm: điền trang Branding trên Google Auth Platform, rồi bấm Publish app.
 - [ ] Mở cho cả nhóm.
 
 ---

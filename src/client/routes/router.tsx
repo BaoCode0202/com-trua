@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { ADMIN_MENU_PATH } from '@client/lib/admin/admin-paths';
 import { AUTH_CALLBACK_PATH, HOME_PATH } from '@client/lib/login-intent';
+import { PRIVACY_PATH } from '@client/lib/privacy';
 import {
   MY_ORDERS_PATH,
   ORDER_PAY_ROUTE,
@@ -57,6 +58,12 @@ async function loadNotFound() {
   return { Component: NotFoundPage };
 }
 
+// Chính sách quyền riêng tư: công khai (không cần đăng nhập), tải riêng.
+async function loadPrivacy() {
+  const { PrivacyPage } = await import('@client/pages/privacy/PrivacyPage');
+  return { Component: PrivacyPage };
+}
+
 async function loadAdminNotFound() {
   const { AdminNotFoundPage } = await import('@client/pages/not-found/AdminNotFoundPage');
   return { Component: AdminNotFoundPage };
@@ -83,6 +90,7 @@ export const router = createBrowserRouter([
     children: [
       { path: HOME_PATH, element: <HomePage /> },
       { path: AUTH_CALLBACK_PATH, element: <AuthCallbackPage /> },
+      { path: PRIVACY_PATH, lazy: loadPrivacy },
       {
         element: <RequireAuth />,
         children: [

@@ -1,9 +1,11 @@
 import type { RefObject } from 'react';
+import { Link } from 'react-router';
 import { MamIcon } from '@client/components/brand/MamIcon';
 import { SongNuoc } from '@client/components/brand/SongNuoc';
 import { TrangAnBanner } from '@client/components/brand/TrangAnBanner';
 import { Icon } from '@client/components/ui/icon';
 import { authErrorMessage, type AuthErrorKind } from '@client/lib/auth-error';
+import { PRIVACY_PATH } from '@client/lib/privacy';
 import { GoogleSignInButton } from './GoogleSignInButton';
 
 export const LOGIN_TITLE_ID = 'login-title';
@@ -143,7 +145,12 @@ export function LoginDialogBody({
         />
         <p className="m-0 flex items-center justify-center gap-2 text-center text-[12.5px] text-ink-muted @md:text-[13px]">
           <Icon name="lock" strokeWidth={2.2} className="hidden size-[15px] @md:block" />
-          Chỉ nhận tài khoản @ticketbox.vn · chỉ lấy tên và email
+          <span>
+            Chỉ nhận tài khoản @ticketbox.vn · chỉ lấy tên và email ·{' '}
+            <Link to={PRIVACY_PATH} className="font-semibold text-ink underline underline-offset-2">
+              Quyền riêng tư
+            </Link>
+          </span>
         </p>
       </div>
     </>
